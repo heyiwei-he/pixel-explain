@@ -608,6 +608,11 @@ body[data-pack='pixel'] .btn:active:not(:disabled) {
   cursor: not-allowed;
 }
 
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .btn.sm {
   padding: 5px 10px;
   font-size: 12px;
@@ -638,6 +643,55 @@ body[data-pack='ascii-crt'] .btn.primary {
   border-color: var(--accent);
   font-family: var(--font-mono);
   text-shadow: none;
+}
+
+/* 取消导出：与主导出按钮同宽、同样的位置权重，醒目红色区分；四套皮肤均保持高对比 */
+.btn.danger {
+  background: #c0392b;
+  color: #fff;
+  border-color: var(--line);
+}
+
+body[data-pack='dark-keynote'] .btn.danger {
+  background: #ff6b5f;
+  color: #1c0b09;
+  border-color: transparent;
+  box-shadow: 0 0 22px rgba(255, 107, 95, 0.25);
+}
+
+body[data-pack='ascii-crt'] .btn.danger {
+  background: #7a2418;
+  color: #ffe8c2;
+  border-color: #ff9b7a;
+  font-family: var(--font-mono);
+  text-shadow: none;
+}
+
+.cancel-export[hidden] {
+  display: none;
+}
+
+/* 取消导出与主导出按钮同一行：导出中时并排显示（导出中… / ✕ 取消导出），无需滚动即可看到 */
+.export-actions {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.export-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  white-space: nowrap;
+}
+
+.export-actions .cancel-export {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+body[data-pack='pixel'] .cancel-export {
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
 .btn.ghost {
@@ -1587,6 +1641,14 @@ body[data-pack='ascii-crt'] .progress {
   transition: width 0.3s ease;
 }
 
+.job-box[data-status='cancelled'] .progress-bar {
+  background: #8a8f98;
+}
+
+.job-box[data-status='cancelled'] .job-head {
+  color: var(--ink);
+}
+
 .job-log {
   margin: 8px 0 0;
   max-height: 150px;
@@ -1620,6 +1682,16 @@ body[data-pack='ascii-crt'] .progress {
   gap: 8px;
   font-size: 12px;
   color: var(--ink-soft);
+}
+
+.job-result .result-row.cancelled-note {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  padding: 6px 8px;
+  border-left: 3px solid #8a8f98;
+  background: var(--panel);
 }
 
 .job-result a.btn {

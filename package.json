@@ -19,7 +19,7 @@
     "render:scene": "node scripts/render.mjs --script examples/example.json --scene s2",
     "spec": "node scripts/script-cli.mjs spec",
     "validate": "node scripts/script-cli.mjs validate",
-    "test": "node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs scripts/test-voice-preview.mjs",
+    "test": "node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs scripts/test-voice-preview.mjs scripts/test-export-cancel.mjs",
     "test:themes": "node scripts/theme-check.mjs",
     "release:check": "node scripts/release-check.mjs",
     "pack:release": "python scripts/pack-release.py",

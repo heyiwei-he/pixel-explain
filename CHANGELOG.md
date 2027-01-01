@@ -1,6 +1,6 @@
 # 更新日志（CHANGELOG）
 
-本项目遵循语义化版本；当前为 v2.1.0（内容驱动网页页签 + 9:16 竖屏开放 + 开源 TTS 调研）。
+本项目遵循语义化版本；当前为 v2.1.0（内容驱动网页页签 + 9:16 竖屏开放 + 开源 TTS 调研 + 网页音色试听与取消导出）。
 
 ## [2.1.0] - 2027-01-01
 
@@ -33,6 +33,11 @@
   - `scripts/web.mjs` 新增 `/voice-previews/<file>` 静态路由（路径穿越防护、`audio/mpeg`、`Accept-Ranges`/Range 206）；`GET /api/meta` 的每个 voice 增加 `preview`、`previewText`、`previewRate`、`previewNote` 字段，前端不硬编码音色到样音的映射。
   - 新增 `scripts/test-voice-preview.mjs`（8 项：HTML 控件/无障碍、JS 状态机与不自动播放、样音存在与 MP3 头、临时端口实测 meta/GET/Range/穿越、发行清单同步）并加入 `npm test`；`release-check.mjs` 与 `pack-release.py` 的必需文件同步加入 5 条样音、新测试与两张试听截图，并新增「已移除的 `docs/voice-research/samples/03_piper-zh_CN-huayan-medium.wav` 不得再出现」检查。
   - 新增试听界面截图 `docs/screenshots/web-studio-voice-preview-pixel.png`、`web-studio-voice-preview-dark-keynote.png`；README 第 5 章、使用指南一点五同步说明。
+- **网页取消导出（真正终止渲染并清理半成品）**
+  - 右栏导出按钮下方新增 `#btnCancelExport`（初始隐藏/`disabled`，仅任务进行中显示）：点击后先显示「正在取消…」，调用新接口 `POST /api/jobs/:id/cancel`，成功后按钮区恢复为「重新导出」，任务阶段显示 **已取消**、进度条变灰停在中断处、日志末尾记录取消、结果区提示「已取消导出，进度停在中断处，本次临时产物已清理；可继续编辑或重新导出」；原生 `<button>` 支持键盘与 `:focus-visible`，四套皮肤（pixel / dark_keynote / whiteboard / ascii_crt）均有高对比 danger 配色；取消请求期间旧轮询结果由 `jobId` 竞态守卫丢弃。
+  - 后端 `scripts/web.mjs`：任务 `status/phase` 新增 `cancelled` 与 `cancelledAt`；运行中取消先置 `cancelled` 再终止渲染子进程树（Windows `taskkill /PID <pid> /T /F` 覆盖 `render.mjs` → TTS Python / FFmpeg / Remotion 浏览器，POSIX 杀独立进程组），排队中取消直接出队；取消后释放串行槽位并自动接手下一任务；迟到 close 守卫保证不会回写「导出完成 / 导出失败」；取消幂等，已结束/已取消任务返回 200 + `alreadyFinished:true`，未知任务 404。
+  - 渲染输出改为只写任务专属暂存路径 `build/web/jobs/<jobId>/out.mp4`，成功且未被取消才落盘到 `out/<name>--<theme>.mp4`；取消时清理暂存目录、临时脚本、`build/<scriptKey>/` 拼接中间文件，以及按开始前快照对比出的本次新增/改写片段、TTS 缓存与场景音轨，旧缓存和 `out/` 既有成片一律不动。
+  - 新增 `scripts/test-export-cancel.mjs`（8 项，含挂起渲染夹具 `scripts/test-fixtures/cancel-render-fixture.mjs`，通过 `PIXEL_WEB_RENDER_ENTRY` 仅测试替换渲染入口）并加入 `npm test`；`release-check.mjs` 新增取消功能交付检查（按钮/接口/进程树/暂存清理）与文档检查，`release-check` 与 `pack-release.py` 必需文件加入新测试与夹具；README 第 5 章、使用指南一点五与第七章、目录树同步说明。
 - **文档与发行校验**
   - `README.md`、`使用指南.md` 更新至 v2.1；`scripts/release-check.mjs` 增加版式注册表、内容驱动页签、双画幅、竖屏静帧/成片/报告与文档关键词检查（成片规格检查扩为 7 个 16:9 + 4 个 9:16）；`scripts/pack-release.py` 发行清单同步至 `release/pixel-explain-v2.1.0.zip`。
 
@@ -43,6 +48,7 @@
 - 网页工作台仍只内置 4 种版式与 4 套主题包；新增版式需同时在 `config/scene-types.json` 与 `src/` 登记实现。
 - 开源 TTS 调研仅为建议与样音，现有配音仍为 edge-tts 在线服务，本轮未接入任何本地 TTS 引擎。
 - 网页音色试听播放的是统一短句的预生成样音（固定 `+0%`），不随当前脚本旁白变化、不实时合成；若 `public/voice-previews/` 文件缺失或本地静态服务异常，试听会进入失败/重试态，但不影响脚本校验与 MP4 导出。
+- 网页取消导出只结束通过本工作台发起的导出任务；直接关闭本地服务进程（终端 Ctrl+C / 杀 `web.mjs`）不保证回收正在渲染的子进程，需通过页面或 `POST /api/jobs/:id/cancel`。取消只清理本次任务的暂存产物与按快照识别的新增缓存，旧缓存与 `out/` 既有成片保留；任务已完成时取消为无操作（返回已完成状态），不会删除已落盘成片。
 
 ## [2.0.0] - 2027-01-01
 

@@ -41,6 +41,8 @@ REQUIRED = [
     "scripts/test-cli.mjs",
     "scripts/test-scene-nav.mjs",
     "scripts/test-voice-preview.mjs",
+    "scripts/test-export-cancel.mjs",
+    "scripts/test-fixtures/cancel-render-fixture.mjs",
     "scripts/release-check.mjs",
     "scripts/pack-release.py",
     "web/index.html",

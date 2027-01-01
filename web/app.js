@@ -26,6 +26,7 @@
     jobId: null,
     jobTimer: null,
     jobRunning: false,
+    cancelling: false,
     pendingScene: null,
     pendingExample: null,
   };
@@ -41,6 +42,7 @@
     verify: '校验成片',
     done: '导出完成',
     error: '导出失败',
+    cancelled: '已取消',
   };
 
   /* ------------------------------------------------------------------ 通用 */
@@ -598,9 +600,21 @@
   });
 
   /* ------------------------------------------------------------------ 导出任务 */
+  const setCancelButton = (job) => {
+    const cancelBtn = $('#btnCancelExport');
+    if (!cancelBtn) return;
+    const running = job.status === 'queued' || job.status === 'running';
+    cancelBtn.classList.toggle('hidden', !running);
+    if (running) {
+      cancelBtn.disabled = Boolean(state.cancelling);
+      cancelBtn.textContent = state.cancelling ? '正在取消…' : '✕ 取消导出';
+    }
+  };
+
   const renderJob = (job) => {
     const box = $('#jobBox');
     box.classList.remove('hidden');
+    box.dataset.status = job.status || '';
     $('#jobPhase').textContent = PHASE_LABEL[job.phase] || job.phase;
     $('#jobPct').textContent = `${job.progress ?? 0}%`;
     $('#jobBar').style.width = `${job.status === 'error' ? 100 : job.progress ?? 0}%`;
@@ -623,21 +637,37 @@
       result.classList.remove('hidden');
       result.dataset.file = '';
       result.innerHTML = `<div class="result-row" style="color:#d64545">${escapeHtml(job.error || '导出失败')}</div>`;
+    } else if (job.status === 'cancelled') {
+      result.classList.remove('hidden');
+      result.dataset.file = '';
+      result.innerHTML =
+        '<div class="result-row cancelled-note"><span>已取消导出，进度停在中断处，本次临时产物已清理；可继续编辑或重新导出</span></div>';
     } else {
       result.classList.add('hidden');
     }
+    setCancelButton(job);
+  };
+
+  const stopPolling = () => {
+    clearInterval(state.jobTimer);
+    state.jobTimer = null;
   };
 
   const pollJob = async () => {
-    if (!state.jobId) return;
+    const jobId = state.jobId;
+    if (!jobId) return;
     try {
-      const res = await fetch(`/api/jobs/${state.jobId}`);
+      const res = await fetch(`/api/jobs/${jobId}`);
       const job = await res.json();
       if (!res.ok) throw new Error(job.error || '查询任务失败');
+      // 取消或新任务已接手时，丢弃迟到的旧轮询结果
+      if (state.jobId !== jobId) return;
       renderJob(job);
       if (job.status === 'done') {
         stopPolling();
         state.jobRunning = false;
+        state.cancelling = false;
+        state.jobId = null;
         $('#btnExport').disabled = false;
         $('#btnExport').textContent = '导出 MP4';
         toast(`导出完成：${job.result?.file || ''}`);
@@ -645,21 +675,29 @@
       } else if (job.status === 'error') {
         stopPolling();
         state.jobRunning = false;
+        state.cancelling = false;
+        state.jobId = null;
         $('#btnExport').disabled = false;
         $('#btnExport').textContent = '重新导出';
         toast(`导出失败：${job.error || ''}`, 4200);
+      } else if (job.status === 'cancelled') {
+        stopPolling();
+        state.jobRunning = false;
+        state.cancelling = false;
+        state.jobId = null;
+        $('#btnExport').disabled = false;
+        $('#btnExport').textContent = '重新导出';
+        toast('已取消导出', 3200);
       }
     } catch (e) {
+      if (state.jobId !== jobId) return;
       stopPolling();
       state.jobRunning = false;
+      state.cancelling = false;
+      state.jobId = null;
       $('#btnExport').disabled = false;
       toast(`任务查询失败：${e.message}`);
     }
-  };
-
-  const stopPolling = () => {
-    clearInterval(state.jobTimer);
-    state.jobTimer = null;
   };
 
   $('#btnExport').addEventListener('click', async () => {
@@ -686,6 +724,7 @@
       const job = await res.json();
       state.jobId = job.id;
       state.jobRunning = true;
+      state.cancelling = false;
       renderJob(job);
       $('#jobBar').style.background = '';
       btn.textContent = '导出中…';
@@ -696,6 +735,43 @@
       btn.disabled = false;
       btn.textContent = '导出 MP4';
       toast(`提交失败：${e.message}`, 4200);
+    }
+  });
+
+  $('#btnCancelExport').addEventListener('click', async () => {
+    if (!state.jobRunning || !state.jobId || state.cancelling) return;
+    const jobId = state.jobId;
+    state.cancelling = true;
+    const btn = $('#btnCancelExport');
+    btn.disabled = true;
+    btn.textContent = '正在取消…';
+    try {
+      const res = await api(`/api/jobs/${jobId}/cancel`, {method: 'POST', body: '{}'});
+      const job = await res.json();
+      stopPolling();
+      state.jobRunning = false;
+      state.cancelling = false;
+      state.jobId = null;
+      renderJob(job);
+      const finalStatus = job.status;
+      $('#btnExport').disabled = false;
+      $('#btnExport').textContent = finalStatus === 'done' ? '导出 MP4' : '重新导出';
+      if (finalStatus === 'done') {
+        toast('任务刚好已完成，无法取消');
+        refreshOutputs();
+      } else if (finalStatus === 'error') {
+        toast('任务已结束（失败），无需取消');
+      } else {
+        toast('已取消导出', 3200);
+      }
+    } catch (e) {
+      // 取消失败（网络/服务异常）：恢复按钮与轮询，任务继续按原状态运行
+      state.cancelling = false;
+      if (state.jobId === jobId) {
+        btn.disabled = false;
+        btn.textContent = '✕ 取消导出';
+      }
+      toast(`取消失败：${e.message}`, 4200);
     }
   });
 

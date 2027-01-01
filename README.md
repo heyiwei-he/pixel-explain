@@ -8,7 +8,7 @@
 
 - **一套脚本 · 四套主题包**：同一份脚本只改 `theme`（或命令行 `--theme`）即可在 `pixel_grid_orange` / `pixel_grid_mint`（像素方格纸，默认）、`dark_keynote`（暗色科技发布）、`whiteboard`（白板讲解）、`ascii_crt`（ASCII / CRT 终端）之间切换，配色、字体、背景、吉祥物、字幕条样式随主题变。
 - **四种场景版式是「工具箱」不是清单**：`section_title` 标题页、`compare_cards` 对比卡、`metaphor_ui` 比喻界面、`summary` 总结页；**按内容选版式、宁缺毋滥**，页数、顺序、是否重复/缺省都由脚本 `scenes` 决定（默认示例 `examples/quickstart.json` 就是 5 个场景：标题 → 比喻 → 对比 → 比喻 → 标题，没有总结页）。版式元数据统一登记在 `config/scene-types.json`。
-- **网页工作台（v2.1）**：三栏布局（脚本 / 预览舞台 / 主题包与导出），页面配色随当前主题包切换；顶栏场景页签**严格按当前脚本 `scenes` 动态生成**（不固定四页），主标题取自实际内容（`nav_title` 可选短标题 → 各版式内容标题 → 旁白首句兜底），版式中文名只作次要小标签；脚本不可解析时明确提示并停用页签；支持 **16:9 横屏 / 9:16 竖屏** 一键切换预览与导出。
+- **网页工作台（v2.1）**：三栏布局（脚本 / 预览舞台 / 主题包与导出），页面配色随当前主题包切换；顶栏场景页签**严格按当前脚本 `scenes` 动态生成**（不固定四页），主标题取自实际内容（`nav_title` 可选短标题 → 各版式内容标题 → 旁白首句兜底），版式中文名只作次要小标签；脚本不可解析时明确提示并停用页签；支持 **16:9 横屏 / 9:16 竖屏** 一键切换预览与导出；导出进行中可在导出按钮下方点 **✕ 取消导出**，真正终止渲染子进程树并清理本次临时产物。
 - **纯画面模板**：没有真人主播画中框，主内容区居中铺满当前画幅的横向安全区。
 - **低 Token 脚本**：AI 只需产出 JSON 文案，不写动画代码、不逐帧描述、不估算时间轴。
 - **横竖屏双画幅**：`config/aspects.json` 中 `16:9`（1920×1080@30fps）与 `9:16`（1080×1920@30fps）均已启用；四套主题 × 四种版式都做了竖屏排版（对比卡上下堆叠、比喻界面上下排布、总结页上下排布、字幕条与吉祥物避让安全区）。
@@ -129,7 +129,7 @@ npm run render:scene      # 等价于渲染 examples/example.json --scene s2
 npm run spec              # 打印脚本规范（= node scripts/script-cli.mjs spec）
 npm run validate -- examples/example.json   # 校验脚本是否符合规范
 npm run typecheck         # npx tsc --noEmit
-npm test                  # 自动化测试（CLI 17 项 + 内容驱动页签 11 项，纯本地、约 4 秒）
+npm test                  # 自动化测试（46 项：CLI 19 + 内容驱动页签 11 + 音色试听 8 + 取消导出 8，纯本地、约 15 秒）
 npm run test:themes       # 主题风格线静帧自检（四主题 × 四场景，不跑 TTS；可加 --aspect 9:16）
 npm run release:check     # 发行前自检（元数据/文件/配置/文档/成片规格）
 npm run pack:release      # 生成 release/pixel-explain-v2.1.0.zip 发行压缩包
@@ -301,7 +301,7 @@ npm run web          # = node scripts/web.mjs → http://127.0.0.1:4173 （只�
 | 顶栏 | 品牌（像素猫标识 + `PIXEL NOTES STUDIO` + 版本）、画幅切换（`16:9 横屏` / `9:16 竖屏`，均可用；按 `/api/meta` 的 `aspects[].enabled` 启用，未开放的画幅自动置灰）、本地服务状态灯与地址 |
 | 左栏 · 脚本 | 三个页签：**JSON**（带行号编辑器 + 格式化 + 校验 + 实时校验结果：通过/错误/告警逐条带 JSON 路径）、**示例**（默认 `quickstart.json` 内容驱动入门示例 / `portrait.json` 竖屏示例 / `example.json` 完整示例 / `minimal.json` 最小示例 / `showcase.json` 风格验收 / 压测脚本）、**AI 提示词**（输入主题 + 当前画幅 → 生成 `spec --prompt` 整段提示词 → 一键复制） |
 | 中栏 · 预览舞台 | 顶部**内容驱动场景页签**（严格按当前脚本 `scenes` 顺序与数量生成，主标题取实际内容、版式中文名只作次要小标签；多时横向滚动；脚本不可解析时整条替换为停用提示）+ 右上「共 N 个场景（来自当前脚本）」与规格 pill（`1920×1080 · 30fps · 16:9` 或 `1080×1920 · 30fps · 9:16`）；中间舞台实时显示**当前画幅 + 当前主题 + 当前场景的 Remotion 静帧**（竖屏为 9:16 竖框，不调 TTS、秒级返回；同一构图首次需打包约 10 秒）；下方场景信息条：版式小标签、内容主标题、`第 x / N 页 · 场景 id`、旁白全文、字幕切句 chips |
-| 右栏 · 主题包与导出 | 四张可切换主题卡片（三色色板 + 中英文名 + 一句话风格 + 适用场景，当前主题高亮），下方折叠「二期预留主题接口（5）」只读列表；导出表单（配音 5 个音色，下拉旁带**试听按钮**与「试听为预生成样音（固定语速 +0%，不实时调用 TTS）」小字、语速 5 档、输出文件名）按当前画幅导出 MP4 → 进度条 + 六阶段状态 + 实时渲染日志 + 成片 `<video>` 预览与下载按钮；底部可展开「已有成片」列表 |
+| 右栏 · 主题包与导出 | 四张可切换主题卡片（三色色板 + 中英文名 + 一句话风格 + 适用场景，当前主题高亮），下方折叠「二期预留主题接口（5）」只读列表；导出表单（配音 5 个音色，下拉旁带**试听按钮**与「试听为预生成样音（固定语速 +0%，不实时调用 TTS）」小字、语速 5 档、输出文件名）按当前画幅导出 MP4 → 导出进行中按钮下方出现醒目的 **✕ 取消导出** → 进度条 + 六阶段状态 + 实时渲染日志 + 成片 `<video>` 预览与下载按钮；底部可展开「已有成片」列表 |
 
 **界面本身会跟随所选主题包整体换肤**：`body[data-pack]` 切换设计变量——像素包是米色方格纸 + 硬投影 + 橙强调；暗色科技发布包是近黑底 + 发丝网格 + lime 强调 + 圆角玻璃卡片；白板包是暖白 + 马克笔橙；ASCII/CRT 包是琥珀单色 + 等宽字 + 扫描线叠层。
 
@@ -327,8 +327,9 @@ npm run web          # = node scripts/web.mjs → http://127.0.0.1:4173 （只�
 | `POST /api/validate` | 入参 `{script, aspect?}`（`aspect` 为运行时覆盖，不改写用户脚本），调用 `script-cli.mjs validate - --json`，返回 `ok/errors/warnings/scenes/stats/meta`；`scenes[]` 已附带页签装饰字段 `index/total/navTitle/navTitleSource/typeMeta` |
 | `POST /api/spec` | 调用 `script-cli.mjs spec --prompt`，可带 `topic`、`theme` 与 `aspect` 前缀（提示词中写明指定画幅规则） |
 | `POST /api/preview` | 入参 `{script, theme, sceneId, aspect?}` → 返回 `image/png` 静帧（`X-Preview-Meta` 头含取帧、估算时长、切句时间、fps/宽高/画幅）；按 `src/` 源码与主题配置修改时间做缓存键，样式一改旧预览自动失效 |
-| `POST /api/export` | 入参 `{script, theme, voice, rate, name, aspect?}` → 按画幅校验后写入 `build/web/scripts/<name>--<theme>[--9x16].json` 并入队，内部 `spawn node scripts/render.mjs …`；16:9 命名 `<name>--<theme>.mp4`，9:16 加 `--9x16` 后缀（脚本与成片同后缀，互不覆盖、互不串缓存）；任务串行执行，任务信息含 `aspect` |
-| `GET /api/jobs/:id` | 任务状态（`queued/running/done/error`）、阶段、进度、日志尾部、成片地址、`aspect` |
+| `POST /api/export` | 入参 `{script, theme, voice, rate, name, aspect?}` → 按画幅校验后写入 `build/web/scripts/<name>--<theme>[--9x16].json` 并入队，内部 `spawn node scripts/render.mjs … --out build/web/jobs/<jobId>/out.mp4`（**只写任务专属暂存路径，成功且未被取消才落盘到 `out/`**）；16:9 命名 `<name>--<theme>.mp4`，9:16 加 `--9x16` 后缀（脚本与成片同后缀，互不覆盖、互不串缓存）；任务串行执行，任务信息含 `aspect` |
+| `GET /api/jobs/:id` | 任务状态（`queued/running/done/error/cancelled`）、阶段、进度、日志尾部、成片地址、`aspect`、`cancelledAt` |
+| `POST /api/jobs/:id/cancel` | 取消导出任务：运行中 → 标记 `cancelled` 并终止渲染子进程树（Windows `taskkill /PID <pid> /T /F`；POSIX 杀进程组），清理本次临时产物并释放串行槽位；排队中 → 直接出队标记 `cancelled`；**幂等**：对已完成/失败/已取消任务返回 200 + 当前状态 + `alreadyFinished:true`，不报错；未知任务 404 |
 | `GET /api/outputs` | 列出 `out/` 下已有成片（含 `out/themes/`、`out/portrait/`） |
 | `GET /media/out/<file>`、`/fonts/*`、`/web/*` | 成片（`?download=1` 触发下载）、本地字体、前端静态文件（路径穿越已做白名单校验） |
 | `GET /voice-previews/<voiceId>.mp3` | 音色试听样音（`public/voice-previews/` 下 5 个固定短句 MP3）；仅允许单层 `voiceId.mp3` 文件名，`Content-Type: audio/mpeg`、`Accept-Ranges: bytes`，支持 `Range`（206）分段请求，路径穿越返回 403/404 |
@@ -339,10 +340,13 @@ npm run web          # = node scripts/web.mjs → http://127.0.0.1:4173 （只�
 
 **音色试听（预生成样音，不实时调 TTS）**：右栏配音下拉旁的 `#btnVoicePreview` 可试听当前音色。5 个音色各有一条同文案、固定语速 `+0%` 的 MP3，由本机 edge-tts 预生成在 `public/voice-previews/<voiceId>.mp3`（约 8 秒、47~52 KB），随 git 仓库与发行 zip 分发；样音地址/句子/语速/说明全部由 `/api/meta` 的 `voices[].preview*` 字段下发，前端不写死音色与文件的对应关系。按钮状态依次为 **▶ 试听 → 加载中… → ⏹ 停止 → ↻ 重播**（加载失败显示「↻ 重试」并在 `aria-live` 状态区给出可读错误）；播放中再点一次即停止，切换音色会立即停止旧样音并把音源切到新音色，但**不会自动播放**（页面加载也不播放）。按钮支持键盘聚焦与空格/回车触发，`aria-label` 随音色与状态更新，并带 `aria-pressed`、`aria-busy` 与 `aria-live="polite"` 状态区。
 
+**取消导出**：点击「导出 MP4」后，导出按钮下方出现红色同宽按钮 **✕ 取消导出**（`#btnCancelExport`，初始隐藏并 `disabled`，仅任务 `queued/running` 时显示）。点击后按钮变为 `正在取消…`、`disabled`，前端调用 `POST /api/jobs/:id/cancel`；成功后立刻停止轮询并展示 **任务阶段「已取消」**、进度停在中断处（进度条变灰、不再前进）、日志末尾追加 `✗ 已取消导出…`，结果区给出「已取消导出，进度停在中断处，本次临时产物已清理；可继续编辑或重新导出」，导出按钮恢复为「重新导出」。「取消导出」使用原生 `<button>`（键盘 Tab/Enter/Space 可用，`:focus-visible` 描边，`aria-label="取消当前导出任务并清理临时产物"`），四套皮肤均有高对比 danger 配色；取消过程中旧轮询结果会被 `jobId` 竞态守卫丢弃，不会闪回运行中。取消是幂等的：对已结束/已取消任务再点（或直接调接口）只返回当前状态 + `alreadyFinished:true`，不报错；排队中的任务取消只出队、不影响正在运行的任务；取消运行中任务后串行槽位立即释放，队列里的下一个任务自动接手。
+
 ### 5.4 边界与说明
 
 - 画幅：16:9 与 9:16 均已开放；`9:16` 渲染前由 `render.mjs` 检查 `enabled`，后续若把某个预留画幅设为关闭，校验/预览/导出/渲染都会给出同一句明确错误（`画幅 "…" 尚未开放（config/aspects.json 中 enabled=false）`）。
 - 导出走本机已安装的 Node/Python/edge-tts/Chrome，不提供云端渲染；导出期间页面轮询任务状态并防止误关页面。
+- **取消导出边界**：取消只清理**本次任务**产生且尚未完成的产物——任务暂存目录 `build/web/jobs/<jobId>/`、临时脚本、`build/<scriptKey>/` 下拼接阶段中间文件（`final-tmp.mp4`/`video-only.mp4`/`audio-final.wav`/`concat.txt`/`tts-jobs.json`/`tts-result.json`），以及用开始前快照对比出的本次新增/改写的片段、TTS 缓存与场景音轨；**旧缓存与 `out/` 既有成片一律不动**，渲染成功前绝不写 `out/`。取消在渲染子进程退出前即把状态置为 `cancelled`，迟到的子进程 `close` 事件会被守卫忽略，不会回写成「导出完成」或「导出失败」；跨平台差异：Windows 用 `taskkill /PID <pid> /T /F` 结束整棵子进程树（含 TTS Python / FFmpeg / Remotion 浏览器），POSIX 用独立进程组 + `SIGKILL(-pid)`。若直接关闭本地服务进程（终端 `Ctrl+C` 或杀 `web.mjs`）而不是点击「取消导出」，正在渲染的子进程不保证被回收，请使用页面或取消接口；取消也无法恢复已被取消任务的原暂存内容，需要重新导出。
 - 网页端只展示 4 套已实现主题包；二期 5 套只在注册表与界面中占位，不可选、不可导出。
 - 音色试听仅播放 `public/voice-previews/` 内的统一短句预生成样音（固定 `+0%`，不随当前脚本旁白变化、不实时调用 TTS）；若样音文件缺失或本地服务异常，按钮会进入失败态并可重试，不影响导出流程。
 - 前端未引入打包器与框架；`scripts/web.mjs` 与 `web/` 由 `release-check` 纳入交付文件检查。
@@ -417,7 +421,7 @@ pixel-explain/
 ├─ scripts/
 │  ├─ script-cli.mjs       # 脚本规范 CLI（pixel-script）：spec / new / validate / list
 │  ├─ render.mjs           # 一键渲染管线 CLI（横屏/竖屏，PIPELINE_VERSION 6）
-│  ├─ web.mjs              # 本地网页工作台服务（静态页 + /api/*：meta/validate/spec/preview/export/jobs/outputs，支持 aspect）
+│  ├─ web.mjs              # 本地网页工作台服务（静态页 + /api/*：meta/validate/spec/preview/export/jobs/cancel/outputs，支持 aspect）
 │  ├─ lib/preview-core.mjs # 网页静帧预览用：脚本规范化 / 估算时间轴 / 素材解析（与渲染端同规则）
 │  ├─ lib/scene-registry.mjs # 版式注册表读取 + 页签主标题推导 + 场景装饰（index/total/navTitle/navTitleSource/typeMeta）
 │  ├─ theme-check.mjs      # 主题风格线静帧自检（不跑 TTS，四主题 × 四场景；--aspect 9:16 出竖屏静帧）
@@ -426,6 +430,9 @@ pixel-explain/
 │  ├─ gen_assets.py        # 纯代码像素素材生成器
 │  ├─ test-cli.mjs         # CLI 自动化测试（npm test，19 项）
 │  ├─ test-scene-nav.mjs   # 内容驱动页签测试（npm test，11 项）
+│  ├─ test-voice-preview.mjs # 音色试听测试（npm test，8 项）
+│  ├─ test-export-cancel.mjs # 取消导出测试（npm test，8 项）
+│  ├─ test-fixtures/cancel-render-fixture.mjs # 取消导出测试用的挂起渲染夹具（仅测试）
 │  ├─ release-check.mjs    # 发行前自检（npm run release:check）
 │  └─ pack-release.py      # 发行压缩包构建（npm run pack:release）
 ├─ src/
@@ -519,7 +526,7 @@ pixel-explain/
 
 ### 10.1 自动化测试（`npm test`）
 
-`npm test` = `node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs scripts/test-voice-preview.mjs`，使用 Node 内置测试运行器（无需额外依赖），不联网、不渲染视频，约 5 秒跑完，共 **38 项**（CLI 19 项 + 内容驱动页签 11 项 + 音色试听 8 项）：
+`npm test` = `node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs scripts/test-voice-preview.mjs scripts/test-export-cancel.mjs`，使用 Node 内置测试运行器（无需额外依赖），不联网、不渲染视频，约 15 秒跑完，共 **46 项**（CLI 19 项 + 内容驱动页签 11 项 + 音色试听 8 项 + 取消导出 8 项）：
 
 - 版本输出与 `package.json` 一致；`--help` 列出全部命令与 AI 导入流程；
 - `examples/example.json`（7 场 15 句）、`examples/minimal.json`（3 场 3 句）、v2 `examples/showcase.json`（4 场覆盖四种场景类型）、v2.1 `examples/portrait.json`（`aspect=9:16`，4 场）与 `examples/quickstart.json` 严格校验通过；
@@ -534,6 +541,7 @@ pixel-explain/
 - JSON 语法错误、stdin 输入、缺失文件与用法错误的退出码约定（0 通过 / 1 校验失败 / 2 用法错误）。
 - **内容驱动页签专项**（`scripts/test-scene-nav.mjs`，11 项）：版式注册表结构；未知版式兜底（`known:false`、label=type、图标 `◇`）；四种版式的页签标题推导；`nav_title` 优先与超长截断；`quickstart.json` 5 场景生成 5 个页签（不凑四页、顺序一致、允许重复版式、无 summary）；单场景；未注册版式；CLI 校验 `nav_title` 合法与超长报错。
 - **音色试听专项**（`scripts/test-voice-preview.mjs`，8 项）：HTML 中试听按钮、`aria-pressed`/`aria-describedby`/`aria-live` 状态区与「预生成样音、不实时调用 TTS」说明；JS 状态机文案、键盘点击绑定、切换音色停止且不自动播放、启动流程不自动播放；`public/voice-previews/` 恰好 5 个非空 MP3（校验 ID3/帧同步头）；起临时端口实测 `/api/meta` 的 `preview/previewText/previewRate/previewNote` 与磁盘文件一一对应，样音 GET 返回 200 `audio/mpeg` 且 `Content-Length` 一致、`Range` 返回 206，路径穿越与非 mp3 文件名被拒；`web.mjs` 含 `/voice-previews/` 路由与 Range 支持；release-check/pack 清单同步且已移除的 piper wav 有缺席检查。
+- **取消导出专项**（`scripts/test-export-cancel.mjs`，8 项）：HTML 取消按钮（在主导出按钮之后、初始隐藏/disabled、带 `aria-label` 与 `✕ 取消导出`）；JS 取消状态机（`已取消`/`正在取消…`/`重新导出`、调用 `POST /api/jobs/:id/cancel`、`jobId` 竞态守卫、取消失败可读提示）；CSS 四皮肤 danger 配色与 `focus-visible`、已取消进度条；`web.mjs` 取消路由/`taskkill /T /F`/POSIX 进程组/暂存 `--out`/迟到 `close` 守卫。集成测试用临时端口 + 挂起渲染夹具（通过 `PIXEL_WEB_RENDER_ENTRY` 临时替换渲染入口，不跑真实渲染）实测：取消运行中任务→父子进程树均被杀死、状态 `cancelled`/阶段「已取消」/进度停在中途/日志含取消记录、本次半成品片段/中间文件/新增 TTS 缓存/新增音轨/暂存目录/临时脚本全部清理、旧片段缓存与旧 TTS/音轨保留、`out/` 既有同名成片内容与 mtime 不变且无新半成品；等待后状态仍为 `cancelled` 且 `result:null`（不会回写成 done/error）；重复取消与对已完成任务取消均返回 200 + `alreadyFinished:true`，未知任务 404；取消后同名任务可重新导出成功并原子覆盖旧成片；排队任务可单独取消不影响运行中任务，取消运行中任务后队列下一任务自动接手。
 
 ### 10.2 主题风格线自检（`npm run test:themes`）
 
@@ -546,10 +554,10 @@ pixel-explain/
 | 分组 | 检查内容 |
 | --- | --- |
 | 元数据 | 版本号 x.y.z、`license=MIT`、`engines.node`、`bin.pixel-script`、12 个 npm scripts（含 `web` / `test:themes`）、CLI `--version` 与 `spec --json` 版本一致、`LICENSE` 与 `CHANGELOG.md` 含当前版本（`[2.1.0]`） |
-| 交付文件 | 关键交付文件（文档、配置含 `config/scene-types.json`、素材清单、字体与 OFL、示例含 `quickstart.json` 与 `portrait.json` 与 Schema、脚本含 `scene-registry.mjs`、`test-scene-nav.mjs` 与 `test-voice-preview.mjs`、网页工作台 `web/*`、`public/voice-previews/` 5 条音色试听 MP3、20 张预览与界面截图（含 2 张音色试听截图）、`docs/style-tests/` 横竖屏报告与 ffprobe、11 个成片 `out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）齐全且非空；截图 >50KB；已移除的 `docs/voice-research/samples/03_piper-zh_CN-huayan-medium.wav` 不得再存在 |
+| 交付文件 | 关键交付文件（文档、配置含 `config/scene-types.json`、素材清单、字体与 OFL、示例含 `quickstart.json` 与 `portrait.json` 与 Schema、脚本含 `scene-registry.mjs`、`test-scene-nav.mjs`、`test-voice-preview.mjs`、`test-export-cancel.mjs` 与 `test-fixtures/cancel-render-fixture.mjs`、网页工作台 `web/*`、`public/voice-previews/` 5 条音色试听 MP3、20 张预览与界面截图（含 2 张音色试听截图）、`docs/style-tests/` 横竖屏报告与 ffprobe、11 个成片 `out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）齐全且非空；截图 >50KB；已移除的 `docs/voice-research/samples/03_piper-zh_CN-huayan-medium.wav` 不得再存在；网页工作台含取消导出按钮/已取消状态/`POST /api/jobs/:id/cancel`/进程树终止/暂存落盘与临时产物清理 |
 | 配置一致 | 16:9 启用（1920×1080@30fps）、9:16 启用（1080×1920@30fps）、16:9/9:16 均含 `summary` 布局段、`limits.summary` 与 `limits.nav_title=16` 已定义、`scene-types.json` 注册 4 种版式且每项含中文名/图标/说明/页签规则、`theme-packs.json` 4 ready + 5 planned 与 `themes.json` 五个主题一一对应（每个主题 `pack` 指向 ready 包、基础色键齐全、色块/吉祥物/头像存在）、manifest 所有 PNG/眨眼帧存在、lockfile 与 `package.json` 同步 |
 | 示例脚本 | `example.json` / `minimal.json` / `quickstart.json` / `showcase.json` / `theme-stress.json` / `portrait.json` 经规范 CLI 严格校验通过；二期预留主题 `swiss-motion` 被校验器明确拦下；`schema.json` 可解析 |
-| 文档健康 | `README.md` / `使用指南.md` / `CHANGELOG.md` / `THIRD_PARTY_NOTICES.md` 内所有相对链接与图片可解析；README 标注版本并提供指南/日志/工作台/主题包/横竖屏测试报告/内容驱动页签（`scene-types.json`、`nav_title`）入口；指南包含 `spec --prompt`、`validate`、`npm run web`、`summary`、`9:16`、`nav_title` 与内容驱动说明 |
+| 文档健康 | `README.md` / `使用指南.md` / `CHANGELOG.md` / `THIRD_PARTY_NOTICES.md` 内所有相对链接与图片可解析；README 标注版本并提供指南/日志/工作台/主题包/横竖屏测试报告/内容驱动页签（`scene-types.json`、`nav_title`）入口；指南包含 `spec --prompt`、`validate`、`npm run web`、`summary`、`9:16`、`nav_title` 与内容驱动说明；README 与使用指南说明取消导出（含 `POST /api/jobs/:id/cancel`），CHANGELOG 记录取消导出 |
 | 成片规格 | 用 Remotion 自带 ffprobe 校验 11 个成片：7 个 16:9（H.264 / yuv420p / 1920×1080@30fps）+ 4 个 9:16 竖屏（H.264 / yuv420p / 1080×1920@30fps），均 AAC 48kHz 双声道 / 音画时长差 ≤0.05s / 时长区间（example 60~75s，minimal 与 minimal-mint 15~18s，横屏与竖屏 `showcase-*.mp4` 30~45s） |
 
 ### 10.4 一键发布门禁（`npm run verify`）
@@ -559,8 +567,8 @@ npm run verify
 # = npm run typecheck && npm test && npm run release:check && npm run pack:release
 ```
 
-全部通过（`tsc --noEmit` 0 错误 + 38 项测试通过 + 发行自检 143 项全部通过 + 重新生成发行压缩包）即达到可发行状态。`scripts/release-check.mjs` 需要先 `npm install`（用于定位 Remotion 自带的 ffprobe）；在未安装依赖的环境里会明确标注「成片规格探测已跳过」而不是伪装通过。
+全部通过（`tsc --noEmit` 0 错误 + 46 项测试通过 + 发行自检 147 项全部通过 + 重新生成发行压缩包）即达到可发行状态。`scripts/release-check.mjs` 需要先 `npm install`（用于定位 Remotion 自带的 ffprobe）；在未安装依赖的环境里会明确标注「成片规格探测已跳过」而不是伪装通过。
 
 ### 10.5 发行压缩包
 
-运行 `python scripts/pack-release.py`（或 `npm run pack:release`）会生成 `release/pixel-explain-v2.1.0.zip`（实测 **225 个文件 · 约 76.76 MB**）：包含源码、配置、素材、字体与 OFL 许可、示例、文档、截图、成片（`out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）、开源 TTS 调研报告与试听样音（`docs/voice-research/`）、网页音色试听 MP3（`public/voice-previews/`）与脚本；**不包含** `node_modules/`、`build/`、`release/`、`public/generated/`、`public/assets/` 等可由 `npm install` / 首次渲染再生的内容，也不包含网页工作台本地冒烟导出（`out/web-*`、`out/*--*.mp4`）。拿到压缩包的人解压后按 README 第 2 节三步即可重新出片；脚本规范 CLI 不依赖 `node_modules`，解压即可直接 `validate` / `spec`。
+运行 `python scripts/pack-release.py`（或 `npm run pack:release`）会生成 `release/pixel-explain-v2.1.0.zip`（实测 **227 个文件 · 约 76.78 MB**）：包含源码、配置、素材、字体与 OFL 许可、示例、文档、截图、成片（`out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）、开源 TTS 调研报告与试听样音（`docs/voice-research/`）、网页音色试听 MP3（`public/voice-previews/`）与脚本；**不包含** `node_modules/`、`build/`、`release/`、`public/generated/`、`public/assets/` 等可由 `npm install` / 首次渲染再生的内容，也不包含网页工作台本地冒烟导出（`out/web-*`、`out/*--*.mp4`）。拿到压缩包的人解压后按 README 第 2 节三步即可重新出片；脚本规范 CLI 不依赖 `node_modules`，解压即可直接 `validate` / `spec`。

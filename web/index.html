@@ -171,7 +171,16 @@
           </label>
         </div>
         <div class="export-note" id="exportNote">1920×1080 · 30fps · H.264 + AAC · 16:9 横屏</div>
-        <button id="btnExport" class="btn primary block big">导出 MP4</button>
+        <div class="export-actions">
+          <button id="btnExport" class="btn primary block big">导出 MP4</button>
+          <button
+            type="button"
+            id="btnCancelExport"
+            class="btn danger block big cancel-export hidden"
+            aria-label="取消当前导出任务并清理临时产物"
+            disabled
+          >✕ 取消导出</button>
+        </div>
       </div>
 
       <div class="job-box hidden" id="jobBox" aria-live="polite">

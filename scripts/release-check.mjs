@@ -125,6 +125,8 @@ const requiredFiles = [
   'scripts/test-cli.mjs',
   'scripts/test-scene-nav.mjs',
   'scripts/test-voice-preview.mjs',
+  'scripts/test-export-cancel.mjs',
+  'scripts/test-fixtures/cancel-render-fixture.mjs',
   'scripts/release-check.mjs',
   'scripts/pack-release.py',
   'web/index.html',
@@ -198,6 +200,24 @@ expect(
   '',
   '该文件已被用户删除，不应保留在 docs/voice-research/samples/ 或发行包中',
 );
+
+// 网页工作台「取消导出」：界面按钮 + 取消接口 + 进程树终止 + 暂存输出保护
+const readTextSafe = (p) => (exists(p) ? fs.readFileSync(p, 'utf-8') : '');
+{
+  const html = readTextSafe(path.join(ROOT, 'web/index.html'));
+  const appJs = readTextSafe(path.join(ROOT, 'web/app.js'));
+  const webMjs = readTextSafe(path.join(ROOT, 'scripts/web.mjs'));
+  const hasCancelUi = html.includes('id="btnCancelExport"') && appJs.includes('/cancel') && appJs.includes("cancelled: '已取消'");
+  const hasCancelApi = webMjs.includes("pathname.endsWith('/cancel')") && webMjs.includes('cancelExportJob') && webMjs.includes('taskkill');
+  const hasStaging = webMjs.includes('stagingPath') && webMjs.includes('cleanupJobArtifacts');
+  expect(
+    hasCancelUi && hasCancelApi && hasStaging,
+    G.FILES,
+    '网页取消导出：按钮/已取消状态 + POST /api/jobs/:id/cancel + 结束进程树(taskkill /T /F) + 暂存落盘与临时产物清理',
+    '',
+    `UI=${hasCancelUi} API=${hasCancelApi} staging/cleanup=${hasStaging}`,
+  );
+}
 
 const screenshotFiles = fs.existsSync(path.join(ROOT, 'docs/screenshots'))
   ? fs.readdirSync(path.join(ROOT, 'docs/screenshots')).filter((f) => f.endsWith('.png'))
@@ -409,6 +429,9 @@ try {
   expect(guide.includes('summary'), G.DOCS, '使用指南覆盖新增 summary 总结页', '');
   expect(guide.includes('9:16') && guide.includes('nav_title'), G.DOCS, '使用指南覆盖竖屏 9:16 与 nav_title', '');
   expect(guide.includes('scene-types.json') || guide.includes('内容驱动'), G.DOCS, '使用指南说明内容驱动页签', '');
+  expect(readme.includes('取消导出') && readme.includes('/api/jobs/:id/cancel'), G.DOCS, 'README 说明取消导出按钮与 POST /api/jobs/:id/cancel 接口', '');
+  expect(guide.includes('取消导出'), G.DOCS, '使用指南说明如何取消导出与清理边界', '');
+  expect(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf-8').includes('取消导出'), G.DOCS, 'CHANGELOG 记录取消导出', '');
 } catch (e) {
   fail(G.DOCS, '文档关键引用检查', String(e?.message ?? e));
 }

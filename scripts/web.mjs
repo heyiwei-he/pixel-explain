@@ -235,6 +235,11 @@ const renderPreviewPng = async ({script, theme, sceneId, frame, aspect}) => {
 const jobs = new Map();
 const queue = [];
 let activeJob = null;
+// 渲染入口默认是真实管线；仅自动化测试可用环境变量替换为同协议夹具，验证取消/清理逻辑
+const RENDER_ENTRY = process.env.PIXEL_WEB_RENDER_ENTRY || path.join(__dirname, 'render.mjs');
+const JOB_TMP_ROOT = path.join(BUILD_WEB, 'jobs');
+const TTS_CACHE_DIR = path.join(ROOT, 'build', 'cache', 'tts');
+const PUBLIC_AUDIO_DIR = path.join(ROOT, 'public', 'generated', 'audio');
 
 const pushLog = (job, line) => {
   const clean = stripAnsi(String(line ?? '')).replace(/\r/g, '').trimEnd();
@@ -285,18 +290,203 @@ const slugify = (raw) => {
   return s || 'web-video';
 };
 
+/* ------------------------------------------------------------------ 导出取消与产物清理 */
+/** 终止子进程树：Windows 用 taskkill /T /F（覆盖 render.mjs → python TTS / ffmpeg / Remotion Chrome），POSIX 杀进程组 */
+const killProcessTree = (pid, child) => {
+  if (pid && process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {windowsHide: true, stdio: 'ignore'});
+  } else if (pid) {
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    child?.kill('SIGKILL');
+  } catch {
+    // ignore
+  }
+  if (pid && process.platform !== 'win32') {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // ignore
+    }
+  }
+};
+
+const fileSig = (p) => {
+  try {
+    const st = fs.statSync(p);
+    return `${st.size}:${st.mtimeMs}`;
+  } catch {
+    return '';
+  }
+};
+
+/** 记录目录当前文件快照（相对路径 → size:mtime），用于取消时只清理本次新增/改写的产物 */
+const snapshotDir = (dir) => {
+  const snap = new Map();
+  const walk = (d, prefix = '') => {
+    if (!fs.existsSync(d)) return;
+    for (const ent of fs.readdirSync(d, {withFileTypes: true})) {
+      const p = path.join(d, ent.name);
+      const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) walk(p, rel);
+      else snap.set(rel, fileSig(p));
+    }
+  };
+  walk(dir);
+  return snap;
+};
+
+const changedSinceSnapshot = (dir, snap) => {
+  const changed = [];
+  const walk = (d, prefix = '') => {
+    if (!fs.existsSync(d)) return;
+    for (const ent of fs.readdirSync(d, {withFileTypes: true})) {
+      const p = path.join(d, ent.name);
+      const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) walk(p, rel);
+      else if (!snap.has(rel) || snap.get(rel) !== fileSig(p)) changed.push(p);
+    }
+  };
+  walk(dir);
+  return changed;
+};
+
+/**
+ * 清理取消任务留下的临时产物与半成品：
+ * - 任务专属暂存目录 build/web/jobs/<jobId>/（渲染只写这里，绝不直接写 out/）
+ * - 未被其它任务引用的临时脚本 build/web/scripts/<slug>--<theme>.json
+ * - build/<scriptKey>/ 下拼接阶段的中间文件（final-tmp / video-only / audio-final / concat / tts-jobs / tts-result）
+ * - 本次任务新增或改写的片段、TTS 缓存与场景音轨（快照对比，旧缓存与 out/ 既有成片一律不动）
+ */
+const cleanupJobArtifacts = (job) => {
+  if (job.tmpDir) {
+    try {
+      fs.rmSync(job.tmpDir, {recursive: true, force: true});
+    } catch {
+      // ignore
+    }
+  }
+  if (job.scriptPath) {
+    try {
+      const inUse = [...jobs.values()].some(
+        (j) => j !== job && (j.status === 'queued' || j.status === 'running') && j.scriptPath === job.scriptPath,
+      );
+      if (!inUse) fs.rmSync(job.scriptPath, {force: true});
+    } catch {
+      // ignore
+    }
+  }
+  if (!job.cleanup) return; // 排队中取消：尚未开始渲染，无本任务产物
+  for (const name of ['final-tmp.mp4', 'video-only.mp4', 'audio-final.wav', 'concat.txt', 'tts-jobs.json', 'tts-result.json', 'timeline.json']) {
+    try {
+      fs.rmSync(path.join(job.buildDir, name), {force: true});
+    } catch {
+      // ignore
+    }
+  }
+  const targets = [
+    [path.join(job.buildDir, 'clips'), job.cleanup.clips],
+    [TTS_CACHE_DIR, job.cleanup.ttsCache],
+    [PUBLIC_AUDIO_DIR, job.cleanup.audio],
+  ];
+  for (const [dir, snap] of targets) {
+    for (const f of changedSinceSnapshot(dir, snap)) {
+      try {
+        fs.rmSync(f, {force: true});
+      } catch {
+        // ignore
+      }
+    }
+  }
+  // 兜底清理 TTS 中断遗留的临时文件
+  try {
+    if (fs.existsSync(TTS_CACHE_DIR)) {
+      for (const f of fs.readdirSync(TTS_CACHE_DIR)) {
+        if (/\.(part|dec\.wav)$/i.test(f)) fs.rmSync(path.join(TTS_CACHE_DIR, f), {force: true});
+      }
+    }
+  } catch {
+    // ignore
+  }
+  // 若本任务 build 目录只剩空目录（无旧缓存片段），一并移除空壳
+  try {
+    const clipsDir = path.join(job.buildDir, 'clips');
+    if (fs.existsSync(clipsDir) && fs.readdirSync(clipsDir).length === 0) fs.rmdirSync(clipsDir);
+    if (fs.existsSync(job.buildDir) && fs.readdirSync(job.buildDir).length === 0) fs.rmdirSync(job.buildDir);
+  } catch {
+    // ignore
+  }
+};
+
+/**
+ * 取消任务（幂等）：已结束/已取消再调用只返回当前状态，不报错。
+ * 运行中：先标记 cancelled 再杀进程树，随后清理临时产物并释放串行槽位；迟到的子进程 close 事件不会回写 done/error。
+ */
+const cancelExportJob = (job) => {
+  if (!job) return null;
+  if (job.status === 'done' || job.status === 'error' || job.status === 'cancelled') {
+    return {job, alreadyFinished: true};
+  }
+  const now = Date.now();
+  if (job.status === 'queued') {
+    const qi = queue.indexOf(job);
+    if (qi >= 0) queue.splice(qi, 1);
+    job.status = 'cancelled';
+    job.phase = 'cancelled';
+    job.cancelled = true;
+    job.cancelledAt = now;
+    job.endedAt = now;
+    pushLog(job, '✗ 已取消导出（排队中取消，未开始渲染）');
+    cleanupJobArtifacts(job);
+    return {job, alreadyFinished: false};
+  }
+  if (job.status === 'running') {
+    job.cancelled = true;
+    job.status = 'cancelled';
+    job.phase = 'cancelled';
+    job.cancelledAt = now;
+    job.endedAt = now;
+    pushLog(job, '✗ 已取消导出（用户手动取消：已终止渲染子进程树并清理临时产物）');
+    const pid = job.pid || job.child?.pid || null;
+    killProcessTree(pid, job.child);
+    job.child = null;
+    cleanupJobArtifacts(job);
+    if (activeJob === job) {
+      activeJob = null;
+      processNext();
+    }
+    return {job, alreadyFinished: false};
+  }
+  return {job, alreadyFinished: true};
+};
+
 const runJob = (job) => {
   activeJob = job;
   job.status = 'running';
   job.startedAt = Date.now();
   job.phase = 'starting';
   job.progress = 2;
+  const scriptKey = path.basename(job.scriptPath).replace(/\.json$/i, '');
+  job.buildDir = path.join(ROOT, 'build', scriptKey);
+  fs.mkdirSync(job.tmpDir, {recursive: true});
+  // 渲染开始前记录缓存快照：取消时只清理本次新增/改写的片段、TTS 缓存与音轨
+  job.cleanup = {
+    clips: snapshotDir(path.join(job.buildDir, 'clips')),
+    ttsCache: snapshotDir(TTS_CACHE_DIR),
+    audio: snapshotDir(PUBLIC_AUDIO_DIR),
+  };
   const args = [
-    path.join(__dirname, 'render.mjs'),
+    RENDER_ENTRY,
     '--script',
     job.scriptPath,
+    // 只渲染到任务专属暂存路径，成功后再原子落盘到 out/；取消不会在 out/ 留半成品或破坏旧成片
     '--out',
-    job.outPath,
+    job.stagingPath,
     '--theme',
     job.theme,
     '--voice',
@@ -306,7 +496,13 @@ const runJob = (job) => {
   ];
   if (job.scenes) args.push('--scene', job.scenes);
   pushLog(job, `$ node scripts/render.mjs --script ${path.relative(ROOT, job.scriptPath)} --out ${path.relative(ROOT, job.outPath)} --theme ${job.theme}`);
-  const child = spawn(process.execPath, args, {cwd: ROOT, env: process.env, windowsHide: true});
+  const child = spawn(process.execPath, args, {
+    cwd: ROOT,
+    env: process.env,
+    windowsHide: true,
+    detached: process.platform !== 'win32',
+  });
+  job.child = child;
   job.pid = child.pid;
   const onData = (buf) => {
     for (const line of String(buf).split(/\r?\n/)) pushLog(job, line);
@@ -314,32 +510,71 @@ const runJob = (job) => {
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
   child.on('error', (err) => {
+    if (job.cancelled || job.status === 'cancelled') return;
     job.status = 'error';
     job.phase = 'error';
     job.error = `无法启动渲染进程：${err.message}`;
     job.endedAt = Date.now();
-    activeJob = null;
+    try {
+      fs.rmSync(job.tmpDir, {recursive: true, force: true});
+    } catch {
+      // ignore
+    }
+    if (activeJob === job) activeJob = null;
     processNext();
   });
   child.on('close', (code) => {
+    // 取消后迟到的 close 事件：绝不回写成 done/error，也不重复释放/影响已经接手的下一个任务
+    // （临时产物已在 cancelExportJob 中清理；这里只补删该任务专属暂存目录，避免误删下一个任务的缓存）
+    if (job.cancelled || job.status === 'cancelled') {
+      try {
+        fs.rmSync(job.tmpDir, {recursive: true, force: true});
+      } catch {
+        // ignore
+      }
+      return;
+    }
     job.endedAt = Date.now();
-    if (code === 0 && fs.existsSync(job.outPath)) {
-      job.status = 'done';
-      job.phase = 'done';
-      job.progress = 100;
-      const st = fs.statSync(job.outPath);
-      job.result = {
-        file: toPosix(path.relative(OUT_DIR, job.outPath)),
-        url: `/media/out/${encodeURIComponent(toPosix(path.relative(OUT_DIR, job.outPath))).replace(/%2F/g, '/')}`,
-        bytes: st.size,
-        mtime: st.mtimeMs,
-      };
+    if (code === 0 && fs.existsSync(job.stagingPath)) {
+      try {
+        fs.mkdirSync(path.dirname(job.outPath), {recursive: true});
+        try {
+          fs.renameSync(job.stagingPath, job.outPath);
+        } catch {
+          fs.copyFileSync(job.stagingPath, job.outPath);
+        }
+        fs.rmSync(job.tmpDir, {recursive: true, force: true});
+        const st = fs.statSync(job.outPath);
+        job.status = 'done';
+        job.phase = 'done';
+        job.progress = 100;
+        job.result = {
+          file: toPosix(path.relative(OUT_DIR, job.outPath)),
+          url: `/media/out/${encodeURIComponent(toPosix(path.relative(OUT_DIR, job.outPath))).replace(/%2F/g, '/')}`,
+          bytes: st.size,
+          mtime: st.mtimeMs,
+        };
+      } catch (err) {
+        job.status = 'error';
+        job.phase = 'error';
+        job.error = `成片落盘失败：${err?.message || String(err)}`;
+        try {
+          fs.rmSync(job.tmpDir, {recursive: true, force: true});
+        } catch {
+          // ignore
+        }
+      }
     } else {
       job.status = 'error';
       job.phase = 'error';
       job.error = job.error || `渲染进程退出码 ${code}，请查看日志`;
+      try {
+        fs.rmSync(job.tmpDir, {recursive: true, force: true});
+      } catch {
+        // ignore
+      }
     }
-    activeJob = null;
+    if (activeJob === job) activeJob = null;
     processNext();
   });
 };
@@ -382,12 +617,15 @@ const createExportJob = ({body}) => {
   const scriptPath = path.join(SCRIPT_DIR, `${slug}--${theme}${suffix}.json`);
   fs.writeFileSync(scriptPath, JSON.stringify({...script, aspect, theme, voice, rate}, null, 2) + '\n', 'utf-8');
   const outPath = path.join(OUT_DIR, `${slug}--${theme}${suffix}.mp4`);
+  const id = sha(`${Date.now()}-${Math.random()}`).slice(0, 12);
+  const tmpDir = path.join(JOB_TMP_ROOT, id);
   const job = {
-    id: sha(`${Date.now()}-${Math.random()}`).slice(0, 12),
+    id,
     status: 'queued',
     phase: 'queued',
     progress: 0,
     log: [],
+    cancelled: false,
     aspect,
     theme,
     voice,
@@ -395,6 +633,11 @@ const createExportJob = ({body}) => {
     slug,
     name: slug,
     outPath,
+    // 渲染先写任务专属暂存 out.mp4；只有成功且未被取消才落到 out/<name>--<theme>.mp4
+    stagingPath: path.join(tmpDir, 'out.mp4'),
+    tmpDir,
+    buildDir: null,
+    cleanup: null,
     scriptPath,
     scenes: body.scenes ? String(body.scenes) : null,
     warnings: norm.warnings,
@@ -424,6 +667,7 @@ const jobPublic = (job) => ({
   createdAt: job.createdAt,
   startedAt: job.startedAt ?? null,
   endedAt: job.endedAt ?? null,
+  cancelledAt: job.cancelledAt ?? null,
   queuePosition: job.status === 'queued' ? Math.max(0, queue.indexOf(job)) : 0,
 });
 
@@ -818,6 +1062,14 @@ const handleApi = async (req, res, urlObj) => {
     } catch (err) {
       return sendJson(res, 400, {error: err?.message || String(err)});
     }
+  }
+
+  if (pathname.startsWith('/api/jobs/') && pathname.endsWith('/cancel') && method === 'POST') {
+    const id = pathname.slice('/api/jobs/'.length, -'/cancel'.length);
+    const job = jobs.get(id);
+    if (!job) return sendJson(res, 404, {error: '任务不存在'});
+    const result = cancelExportJob(job);
+    return sendJson(res, 200, {...jobPublic(result.job), alreadyFinished: result.alreadyFinished});
   }
 
   if (pathname.startsWith('/api/jobs/') && method === 'GET') {
