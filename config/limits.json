@@ -1,0 +1,40 @@
+{
+  "_comment": "文本槽位上限（代码层硬约束）：超长时确定性截断并写入警告，防止文案撑爆版面。",
+  "section": 34,
+  "section_title": {
+    "title": 24,
+    "subtitle": 26,
+    "mascot": 40
+  },
+  "compare_cards": {
+    "cards": 2,
+    "title": 16,
+    "sub": 24,
+    "icon": 40,
+    "illustration": 40,
+    "caption_title": 12,
+    "caption_desc": 38,
+    "tints": ["mint", "amber", "orange", "sky", "pink"]
+  },
+  "metaphor_ui": {
+    "left_label": 12,
+    "scene_asset": 40,
+    "header_left": 14,
+    "header_right": 14,
+    "item_asset": 40,
+    "item_title": 12,
+    "option": 6,
+    "options_max": 4,
+    "cta": 10,
+    "footer_tag": 12,
+    "footer_tags_max": 2
+  },
+  "summary": {
+    "title": 20,
+    "point": 22,
+    "points_min": 2,
+    "points_max": 4,
+    "closing": 24,
+    "mascot": 40
+  }
+}

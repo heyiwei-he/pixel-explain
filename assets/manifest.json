@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "style": "pixel_grid_orange",
+  "scaleHint": "渲染端按整数倍最近邻放大（image-rendering: pixelated），请勿使用非整数缩放",
+  "assets": {
+    "cat_laptop": {
+      "file": "sprites/cat_laptop.png",
+      "w": 48,
+      "h": 48,
+      "tags": [
+        "mascot"
+      ],
+      "note": "抱着笔记本的像素猫",
+      "blink": "sprites/cat_laptop_blink.png"
+    },
+    "cat_wave": {
+      "file": "sprites/cat_wave.png",
+      "w": 48,
+      "h": 48,
+      "tags": [
+        "mascot"
+      ],
+      "note": "挥手的像素猫",
+      "blink": "sprites/cat_wave_blink.png"
+    },
+    "cat_avatar": {
+      "file": "sprites/cat_avatar.png",
+      "w": 24,
+      "h": 24,
+      "tags": [
+        "mascot",
+        "ui"
+      ],
+      "note": "顶栏小猫头像",
+      "blink": "sprites/cat_avatar_blink.png"
+    },
+    "pine_tree": {
+      "file": "sprites/pine_tree.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "icon"
+      ],
+      "note": "松树 / 任务森林"
+    },
+    "ledger_book": {
+      "file": "sprites/ledger_book.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "icon"
+      ],
+      "note": "账本 / 复式记账"
+    },
+    "ramen_bowl": {
+      "file": "sprites/ramen_bowl.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "icon",
+        "item"
+      ],
+      "note": "拉面碗"
+    },
+    "toolbox": {
+      "file": "sprites/toolbox.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "icon"
+      ],
+      "note": "工具箱 / 工具清单"
+    },
+    "terminal_window": {
+      "file": "sprites/terminal_window.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "icon"
+      ],
+      "note": "终端窗口 / CLI"
+    },
+    "cloud_plug": {
+      "file": "sprites/cloud_plug.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "icon"
+      ],
+      "note": "云 + 闪电 / API 接入"
+    },
+    "ramen_shop_cat": {
+      "file": "sprites/ramen_shop_cat.png",
+      "w": 88,
+      "h": 64,
+      "tags": [
+        "scene"
+      ],
+      "note": "拉面店与厨师猫场景"
+    },
+    "_placeholder": {
+      "file": "sprites/_placeholder.png",
+      "w": 40,
+      "h": 40,
+      "tags": [
+        "placeholder"
+      ]
+    }
+  }
+}

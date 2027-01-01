@@ -1,0 +1,58 @@
+{
+  "aspect": "16:9",
+  "theme": "pixel_grid_orange",
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "section_title",
+      "section": "02 / SECTION",
+      "title": "AI 怎么替你点面?",
+      "subtitle": "MCP / 工具清单",
+      "mascot": "cat_laptop",
+      "narration": "AI 到底怎么替你完成点面这样的任务呢？"
+    },
+    {
+      "id": "s2",
+      "type": "compare_cards",
+      "section": "04 · 为什么只给一个接 MCP?",
+      "cards": [
+        {
+          "title": "Taskforest",
+          "sub": "保留远程 MCP",
+          "icon": "pine_tree",
+          "tint": "mint",
+          "caption_title": "任务森林",
+          "caption_desc": "不同 Agent 在同一个地方交接任务"
+        },
+        {
+          "title": "Moneywise",
+          "sub": "用 API + CLI，不做 MCP",
+          "icon": "ledger_book",
+          "tint": "amber",
+          "caption_title": "复式记账",
+          "caption_desc": "本机管家核对账单，等我确认后写账"
+        }
+      ],
+      "narration": "那这就很有意思了，两个工具选择了完全不同的接入方式。"
+    },
+    {
+      "id": "s3",
+      "type": "metaphor_ui",
+      "section": "01 · 点面要背命令吗?",
+      "left": {
+        "label": "比喻示意",
+        "scene_asset": "ramen_shop_cat"
+      },
+      "right": {
+        "header_left": "GUI",
+        "header_right": "图形界面",
+        "item_asset": "ramen_bowl",
+        "item_title": "鱼丸面",
+        "options": ["多葱", "硬面", "加蛋 +1"],
+        "cta": "确认下单",
+        "footer_tags": ["CLI 人背规则", "GUI 软件摆出按钮"]
+      },
+      "narration": "现在呢是软件把能干的事情，直接摆成按钮给你点。"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+Web 工作台导出冒烟记录（本地实测，2027-01-01）
+job: 76dde761db28
+theme: dark_keynote (job 参数)
+script: examples/showcase.json 变体（API 是什么）
+status: done  progress: 100
+result: 
+{"file":"api-intro--dark_keynote.mp4","url":"/media/out/api-intro--dark_keynote.mp4","bytes":3169111,"mtime":1798784051776.7622}
+----- 日志 -----
+$ node scripts/render.mjs --script build\web\scripts\api-intro--dark_keynote.json --out out\api-intro--dark_keynote.mp4 --theme dark_keynote
+[1/6] 脚本 api-intro--dark_keynote.json · theme=dark_keynote · aspect=16:9 (1920x1080@30) · voice=zh-CN-YunxiNeural +0%
+[2/6] 场景 4 个 · 素材引用 7 种
+[3/6] TTS 合成 4 个场景（s1, s2, s3, s4）…
+[tts] s1: 7.33s / 220 帧 · 2 句 → 0.25s「API 到底是什么？」 2.69s「一句话，它是程序之间递话的窗口」
+[tts] s2: 8.77s / 263 帧 · 2 句 → 0.25s「想查天气，自己建气象站太费劲了」 4.18s「更省事的办法，是直接调用现成的 API」
+[tts] s3: 10.50s / 315 帧 · 2 句 → 0.25s「可以把 API 想成餐厅的点单窗口」 4.27s「菜单写清楚能点什么，你照着点，后厨做好递出来」
+[tts] s4: 10.73s / 322 帧 · 2 句 → 0.25s「记住三点：它是窗口，点单要看文档，拿到结果就直接用」 6.89s「下次见到 API，别慌」
+[4/6] Remotion 渲染片段：s2, s3, s4（复用缓存 1 个）…
+[render] bundle 完成（4.7s） · browser=chrome.exe
+    · s2 渲染中 0%
+    · s2 渲染中 5%
+    · s2 渲染中 16%
+    · s2 渲染中 28%
+    · s2 渲染中 42%
+    · s2 渲染中 56%
+    · s2 渲染中 71%
+    · s2 渲染中 94%
+[render] s2 片段完成 263 帧 / 8.77s（30.8s）→ build/api-intro--dark_keynote/clips/s2-a30e8e92cd.mp4
+    · s3 渲染中 0%
+    · s3 渲染中 4%
+    · s3 渲染中 12%
+    · s3 渲染中 21%
+    · s3 渲染中 34%
+    · s3 渲染中 44%
+    · s3 渲染中 57%
+    · s3 渲染中 70%
+    · s3 渲染中 82%
+[render] s3 片段完成 315 帧 / 10.50s（36.7s）→ build/api-intro--dark_keynote/clips/s3-87ef9e92ca.mp4
+    · s4 渲染中 0%
+    · s4 渲染中 6%
+    · s4 渲染中 15%
+    · s4 渲染中 26%
+    · s4 渲染中 38%
+    · s4 渲染中 48%
+    · s4 渲染中 61%
+    · s4 渲染中 73%
+    · s4 渲染中 84%
+[render] s4 片段完成 322 帧 / 10.73s（36.3s）→ build/api-intro--dark_keynote/clips/s4-90e413e857.mp4
+[5/6] FFmpeg 拼接场景片段与场景音轨…
+    [audio] concat 4 wavs, 37.333s -> C:\Users\he\Desktop\视频生成模板\pixel-explain\build\api-intro--dark_keynote\audio-final.wav
+[6/6] 成片校验通过
+✓ 完成  out/api-intro--dark_keynote.mp4
+  h264 1920x1080 @ 30/1 fps · aac 48000Hz 2ch · 时长 37.33s（时间轴 37.33s）· 3.02 MB
+  场景明细：
+    01 s1   section_title   220 帧   7.33s  2 句  [命中缓存]
+    02 s2   compare_cards   263 帧   8.77s  2 句  [本次重渲染]
+    03 s3   metaphor_ui     315 帧  10.50s  2 句  [本次重渲染]
+    04 s4   summary         322 帧  10.73s  2 句  [本次重渲染]
+  总耗时 112.6s

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PIXEL NOTES STUDIO · 讲解视频工作台</title>
+  <link rel="icon" href="/web/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body data-pack="pixel">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 12 12" width="34" height="34" shape-rendering="crispEdges">
+          <rect x="0" y="2" width="2" height="4" fill="currentColor" />
+          <rect x="10" y="2" width="2" height="4" fill="currentColor" />
+          <rect x="2" y="0" width="2" height="7" fill="currentColor" />
+          <rect x="8" y="0" width="2" height="7" fill="currentColor" />
+          <rect x="4" y="5" width="4" height="3" fill="currentColor" />
+          <rect x="4" y="8" width="2" height="3" fill="currentColor" />
+          <rect x="6" y="8" width="2" height="3" fill="currentColor" />
+          <rect x="2" y="4" width="2" height="1" fill="var(--accent)" />
+          <rect x="8" y="4" width="2" height="1" fill="var(--accent)" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">PIXEL NOTES <span class="brand-strong">STUDIO</span></div>
+        <div class="brand-sub">讲解视频工作台 · 一套脚本四套主题 · v<span id="verLabel">2.0.0</span></div>
+      </div>
+    </div>
+
+    <div class="aspect-switch" role="tablist" aria-label="画幅">
+      <button class="aspect-btn active" data-aspect="16:9" role="tab" aria-selected="true">
+        <b>16:9</b><span>横屏 · 当前版本</span>
+      </button>
+      <button class="aspect-btn disabled" data-aspect="9:16" role="tab" aria-selected="false" disabled title="竖屏 9:16 将在后续版本加入">
+        <b>9:16</b><span>竖屏 · 后续版本</span>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <span class="server-dot" id="serverDot"></span>
+      <span id="serverLabel">本地服务</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ============ 左：脚本 ============ -->
+    <aside class="panel panel-script">
+      <div class="panel-head">
+        <div class="panel-title"><span class="ic">✎</span>脚本</div>
+        <div class="tabs" id="leftTabs" role="tablist">
+          <button data-tab="editor" class="active" role="tab">JSON</button>
+          <button data-tab="examples" role="tab">示例</button>
+          <button data-tab="ai" role="tab">AI 提示词</button>
+        </div>
+      </div>
+
+      <div class="tab-body" data-tab="editor">
+        <div class="editor-wrap">
+          <div class="editor-gutter" id="editorGutter" aria-hidden="true"></div>
+          <textarea id="scriptEditor" spellcheck="false" autocomplete="off" aria-label="脚本 JSON"></textarea>
+        </div>
+        <div class="editor-foot">
+          <span id="scriptStat" class="editor-stat">— 个场景</span>
+          <div class="btn-row">
+            <button id="btnFormat" class="btn ghost sm">格式化</button>
+            <button id="btnValidate" class="btn ghost sm">校验脚本</button>
+          </div>
+        </div>
+        <div id="validationBox" class="validation" aria-live="polite"></div>
+      </div>
+
+      <div class="tab-body hidden" data-tab="examples">
+        <p class="hint">载入一份示例脚本，直接预览或切换主题导出。</p>
+        <div id="exampleList" class="example-list"></div>
+      </div>
+
+      <div class="tab-body hidden" data-tab="ai">
+        <p class="hint">输入主题，复制提示词整段发给任意 AI；把 AI 写好的脚本 JSON 粘回「JSON」面板即可预览与导出。</p>
+        <label class="field-label" for="aiTopic">主题 / 需求</label>
+        <textarea id="aiTopic" class="input area" rows="3" placeholder="例：给大一新生讲清楚什么是 API，用点单做比喻，60 秒左右"></textarea>
+        <button id="btnSpec" class="btn primary block">生成 AI 提示词</button>
+        <textarea id="specOut" class="input area mono" rows="10" readonly placeholder="生成的提示词会显示在这里"></textarea>
+        <button id="btnCopySpec" class="btn ghost block">复制提示词</button>
+      </div>
+    </aside>
+
+    <!-- ============ 中：预览舞台 ============ -->
+    <section class="stage-col">
+      <div class="stage-toolbar">
+        <div class="scene-tabs" id="sceneTabs" role="tablist" aria-label="场景"></div>
+        <span class="pill" id="aspectPill">1920×1080 · 30fps</span>
+      </div>
+
+      <div class="stage-shell">
+        <div class="stage-frame" id="stageFrame">
+          <img id="previewImg" alt="当前场景静帧预览" hidden />
+          <div class="stage-empty" id="stageEmpty">
+            <div class="empty-mark">▶</div>
+            <p>在左侧编辑或载入脚本，这里显示当前场景的 16:9 静帧预览</p>
+          </div>
+          <div class="stage-loading hidden" id="stageLoading">
+            <div class="loader"><span></span><span></span><span></span></div>
+            <p id="stageLoadingText">正在渲染静帧预览…</p>
+          </div>
+        </div>
+        <div class="stage-foot">
+          <span class="stage-cap">静帧预览 · 按估算时间轴取帧，不含音轨</span>
+          <span class="stage-cap dim" id="stageFrameInfo">—</span>
+        </div>
+      </div>
+
+      <div class="scene-bar">
+        <div class="scene-meta">
+          <div class="scene-type" id="sceneType">未载入脚本</div>
+          <div class="scene-narration" id="sceneNarration">载入脚本后，这里显示当前场景的旁白与字幕切句。</div>
+        </div>
+        <div class="caption-chips" id="captionChips"></div>
+      </div>
+    </section>
+
+    <!-- ============ 右：主题包与导出 ============ -->
+    <aside class="panel panel-side">
+      <div class="panel-head">
+        <div class="panel-title"><span class="ic">◈</span>主题包</div>
+        <span class="pill subtle" id="themeCount">—</span>
+      </div>
+      <div class="theme-list" id="themeList"></div>
+
+      <details class="planned" id="plannedBox">
+        <summary>二期预留主题接口 <span id="plannedCount"></span></summary>
+        <div class="planned-list" id="plannedList"></div>
+      </details>
+
+      <div class="divider"></div>
+
+      <div class="panel-head">
+        <div class="panel-title"><span class="ic">▶</span>导出 MP4</div>
+      </div>
+      <div class="export-form">
+        <div class="row2">
+          <label>配音
+            <select id="voiceSel" class="input"></select>
+          </label>
+          <label>语速
+            <select id="rateSel" class="input"></select>
+          </label>
+        </div>
+        <label>输出文件名
+          <input id="nameInput" class="input" placeholder="my-video" maxlength="36" />
+        </label>
+        <div class="export-note" id="exportNote">1920×1080 · 30fps · H.264 + AAC · 16:9 横屏</div>
+        <button id="btnExport" class="btn primary block big">导出 MP4</button>
+      </div>
+
+      <div class="job-box hidden" id="jobBox" aria-live="polite">
+        <div class="job-head"><span id="jobPhase">准备中</span><span id="jobPct">0%</span></div>
+        <div class="progress"><div id="jobBar" class="progress-bar"></div></div>
+        <pre id="jobLog" class="job-log"></pre>
+        <div id="jobResult" class="job-result hidden"></div>
+      </div>
+
+      <details class="outputs" id="outputsBox">
+        <summary>已有成片 <span id="outputsCount"></span></summary>
+        <div id="outputsList" class="outputs-list"></div>
+      </details>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/web/app.js"></script>
+</body>
+</html>

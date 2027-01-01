@@ -1,0 +1,121 @@
+{
+  "aspect": "16:9",
+  "theme": "pixel_grid_orange",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "section_title",
+      "section": "01 / SECTION",
+      "title": "AI 怎么替你点面?",
+      "subtitle": "MCP / 工具清单",
+      "mascot": "cat_laptop",
+      "narration": "AI 到底怎么替你完成点面这样的任务呢？它靠的不是魔法，而是一张写好的工具清单。"
+    },
+    {
+      "id": "s2",
+      "type": "metaphor_ui",
+      "section": "02 · 点面要背命令吗?",
+      "left": {
+        "label": "比喻示意 · 拉面店",
+        "scene_asset": "ramen_shop_cat"
+      },
+      "right": {
+        "header_left": "GUI",
+        "header_right": "图形界面",
+        "item_asset": "ramen_bowl",
+        "item_title": "鱼丸面",
+        "options": ["多葱", "硬面", "加蛋 +1"],
+        "cta": "确认下单",
+        "footer_tags": ["CLI 人背规则", "GUI 软件摆出按钮"]
+      },
+      "narration": "先去楼下的拉面店看看。现在软件把能做的事，直接摆成按钮给你点。"
+    },
+    {
+      "id": "s3",
+      "type": "metaphor_ui",
+      "section": "03 · 换个姿势点面",
+      "left": {
+        "label": "比喻示意 · 熟客点单",
+        "scene_asset": "ramen_shop_cat"
+      },
+      "right": {
+        "header_left": "CLI",
+        "header_right": "命令行",
+        "item_asset": "terminal_window",
+        "item_title": "一行命令",
+        "options": ["-s 多葱", "-n 硬面", "-e 加蛋"],
+        "cta": "回车执行",
+        "footer_tags": ["CLI 靠记参数", "GUI 直接点选"]
+      },
+      "narration": "换成命令行，点单就变成敲一行命令。加什么料、要不要蛋，都得自己记参数。"
+    },
+    {
+      "id": "s4",
+      "type": "compare_cards",
+      "section": "04 · 为什么只给一个接 MCP?",
+      "cards": [
+        {
+          "title": "Taskforest",
+          "sub": "保留远程 MCP",
+          "icon": "pine_tree",
+          "tint": "mint",
+          "caption_title": "任务森林",
+          "caption_desc": "不同 Agent 在同一个地方交接任务"
+        },
+        {
+          "title": "Moneywise",
+          "sub": "用 API + CLI，不做 MCP",
+          "icon": "ledger_book",
+          "tint": "amber",
+          "caption_title": "复式记账",
+          "caption_desc": "本机管家核对账单，等我确认后写账"
+        }
+      ],
+      "narration": "那这就很有意思了，两个工具选择了完全不同的接入方式。一个留着远程通道，一个干脆自己接。"
+    },
+    {
+      "id": "s5",
+      "type": "section_title",
+      "section": "05 / SECTION",
+      "title": "MCP 到底是什么?",
+      "subtitle": "一个统一插口",
+      "mascot": "cat_wave",
+      "narration": "那 MCP 到底是什么？你可以把它想成一个统一插口：插上，AI 就能用工具。"
+    },
+    {
+      "id": "s6",
+      "type": "compare_cards",
+      "section": "06 · 两条接入路线",
+      "cards": [
+        {
+          "title": "MCP",
+          "sub": "统一插口，插上即用",
+          "icon": "cloud_plug",
+          "tint": "sky",
+          "caption_title": "统一插口",
+          "caption_desc": "工具按同一份清单自报家门"
+        },
+        {
+          "title": "API + CLI",
+          "sub": "自己拼装，灵活可控",
+          "icon": "terminal_window",
+          "tint": "amber",
+          "caption_title": "自拼积木",
+          "caption_desc": "本机脚本调用接口，规则自己定"
+        }
+      ],
+      "narration": "所以接入方式不止一种。想要开箱即用，就选统一插口；想要灵活可控，就自己拼积木。"
+    },
+    {
+      "id": "s7",
+      "type": "section_title",
+      "section": "07 / SECTION",
+      "title": "先看清楚再接入",
+      "subtitle": "工具清单 · 未完待续",
+      "mascot": "cat_laptop",
+      "narration": "下次再遇到一个新工具，先别急着接。看清它能干什么、该怎么接，再决定要不要请它进门。"
+    }
+  ]
+}

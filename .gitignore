@@ -1,0 +1,12 @@
+node_modules/
+build/
+release/
+public/generated/audio/
+public/assets/
+*.log
+.DS_Store
+Thumbs.db
+
+# 网页工作台本地导出（不算源码交付物）
+out/web-*
+out/*--*.mp4

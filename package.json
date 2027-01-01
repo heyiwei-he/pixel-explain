@@ -1,0 +1,42 @@
+{
+  "name": "pixel-explain",
+  "version": "2.0.0",
+  "private": true,
+  "description": "知识讲解视频模板工具（多主题）：JSON 脚本 → 像素方格纸 / 暗色科技发布 / 白板讲解 / ASCII 终端 四套主题包 → TTS 配音与句级字幕 → 1920x1080 MP4；内置本地网页工作台",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "bin": {
+    "pixel-script": "scripts/script-cli.mjs"
+  },
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "web": "node scripts/web.mjs",
+    "assets": "python scripts/gen_assets.py",
+    "render": "node scripts/render.mjs --script examples/example.json",
+    "render:scene": "node scripts/render.mjs --script examples/example.json --scene s2",
+    "spec": "node scripts/script-cli.mjs spec",
+    "validate": "node scripts/script-cli.mjs validate",
+    "test": "node --test scripts/test-cli.mjs",
+    "test:themes": "node scripts/theme-check.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "pack:release": "python scripts/pack-release.py",
+    "verify": "npm run typecheck && npm test && npm run release:check && npm run pack:release",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.553",
+    "@remotion/cli": "4.0.553",
+    "@remotion/renderer": "4.0.553",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.553"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "typescript": "5.6.3"
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "pixel-explain-script.schema.json",
+  "title": "讲解视频模板工具脚本（v2 · 多主题）",
+  "description": "AI 只需产出这份紧凑 JSON；画面布局、动画、字幕换行、时长计算全部由模板代码完成。同一份脚本改 theme 即可在 像素 / 暗色科技发布 / 白板讲解 / ASCII 终端 四套主题包间切换。超长文本会被确定性截断并告警。",
+  "type": "object",
+  "required": ["scenes"],
+  "additionalProperties": false,
+  "properties": {
+    "aspect": {"type": "string", "enum": ["16:9", "9:16"], "default": "16:9", "description": "当前仅 16:9 可导出，9:16 为后续版本预留"},
+    "theme": {"type": "string", "enum": ["pixel_grid_orange", "pixel_grid_mint", "dark_keynote", "whiteboard", "ascii_crt"], "default": "pixel_grid_orange", "description": "主题名；二期候选 swiss-motion / caption-news / blueprint / paper-popup / ink-wash 仅保留接口，未实现"},
+    "voice": {"type": "string", "default": "zh-CN-YunxiNeural", "description": "edge-tts 音色名"},
+    "rate": {"type": "string", "default": "+0%", "description": "语速，如 +8% / -5%"},
+    "scenes": {"type": "array", "minItems": 1, "items": {"$ref": "#/definitions/scene"}}
+  },
+  "definitions": {
+    "scene": {
+      "type": "object",
+      "required": ["id", "type", "narration"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+        "type": {"type": "string", "enum": ["section_title", "compare_cards", "metaphor_ui", "summary"]},
+        "section": {"type": "string", "maxLength": 34, "description": "顶栏右上角章节编号"},
+        "narration": {"type": "string", "minLength": 1, "maxLength": 400}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "section_title"}}},
+          "then": {
+            "required": ["title"],
+            "properties": {
+              "title": {"type": "string", "maxLength": 24, "description": "主标题，自动 1~2 行 + 逐字显现"},
+              "subtitle": {"type": "string", "maxLength": 26},
+              "mascot": {"type": "string", "maxLength": 40, "description": "吉祥物 icon_id，默认 cat_laptop"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "compare_cards"}}},
+          "then": {
+            "required": ["cards"],
+            "properties": {
+              "cards": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "items": {
+                  "type": "object", "required": ["title", "icon", "caption_title"],
+                  "properties": {
+                    "title": {"type": "string", "maxLength": 16},
+                    "sub": {"type": "string", "maxLength": 24},
+                    "icon": {"type": "string", "maxLength": 40, "description": "头条小图标 icon_id"},
+                    "illustration": {"type": "string", "maxLength": 40, "description": "可选，居中大插画 icon_id，默认同 icon"},
+                    "tint": {"type": "string", "enum": ["mint", "amber", "orange", "sky", "pink"]},
+                    "caption_title": {"type": "string", "maxLength": 12},
+                    "caption_desc": {"type": "string", "maxLength": 38}
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "metaphor_ui"}}},
+          "then": {
+            "required": ["left", "right"],
+            "properties": {
+              "left": {
+                "type": "object",
+                "properties": {
+                  "label": {"type": "string", "maxLength": 12},
+                  "scene_asset": {"type": "string", "maxLength": 40}
+                }
+              },
+              "right": {
+                "type": "object",
+                "properties": {
+                  "header_left": {"type": "string", "maxLength": 14},
+                  "header_right": {"type": "string", "maxLength": 14},
+                  "item_asset": {"type": "string", "maxLength": 40},
+                  "item_title": {"type": "string", "maxLength": 12},
+                  "options": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 6}},
+                  "cta": {"type": "string", "maxLength": 10},
+                  "footer_tags": {"type": "array", "maxItems": 2, "items": {"type": "string", "maxLength": 12}}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "summary"}}},
+          "then": {
+            "required": ["title", "points"],
+            "properties": {
+              "title": {"type": "string", "maxLength": 20, "description": "总结页标题"},
+              "points": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "string", "maxLength": 22}, "description": "2~4 条要点"},
+              "closing": {"type": "string", "maxLength": 24, "description": "底部强调色收尾金句"},
+              "mascot": {"type": "string", "maxLength": 40, "description": "吉祥物 icon_id，默认取主题默认吉祥物"}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

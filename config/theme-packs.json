@@ -1,0 +1,115 @@
+{
+  "version": 2,
+  "default": "pixel",
+  "description": "主题包注册表（主题接口）。status=ready 的主题已在 config/themes.json 中实现并在 src/ 中有对应皮肤；status=planned 的为二期候选，仅保留接口与元数据，暂不可导出。",
+  "packs": [
+    {
+      "id": "pixel",
+      "label": "像素方格纸",
+      "english": "Pixel Notes",
+      "status": "ready",
+      "themes": ["pixel_grid_orange", "pixel_grid_mint"],
+      "defaultTheme": "pixel_grid_orange",
+      "tagline": "米色网格纸 · 像素猫 · 橙色点缀",
+      "useCase": "通用知识讲解 · B 站像素风 · 默认主题",
+      "swatch": ["#F6ECD5", "#F47B2A", "#241C33"],
+      "source": "原创默认主题（v1.0.0）"
+    },
+    {
+      "id": "dark-keynote",
+      "label": "暗色科技发布",
+      "english": "Dark Tech Keynote",
+      "status": "ready",
+      "themes": ["dark_keynote"],
+      "defaultTheme": "dark_keynote",
+      "tagline": "近黑舞台 · 单一强调色 · 发丝网格 · 玻璃拟态 UI",
+      "useCase": "AI 工具发布 · 软件更新 · 产品功能介绍",
+      "swatch": ["#07090E", "#B7F34A", "#E9EDF6"],
+      "source": "lemo-opuscar/styles/dark-keynote/STYLE.md（仅取风格约束，代码原创）"
+    },
+    {
+      "id": "whiteboard",
+      "label": "白板讲解",
+      "english": "Whiteboard Explainer",
+      "status": "ready",
+      "themes": ["whiteboard"],
+      "defaultTheme": "whiteboard",
+      "tagline": "暖白光泽白板 · 马克笔手写 · 三色马克 · 逐笔写出",
+      "useCase": "概念拆解 · 方法论 · 科学 / 原理讲解",
+      "swatch": ["#FAF8F3", "#23262C", "#D97757"],
+      "source": "lemo-opuscar/styles/whiteboard/STYLE.md（仅取风格约束，代码原创）"
+    },
+    {
+      "id": "ascii-crt",
+      "label": "ASCII / CRT 终端",
+      "english": "CRT ASCII Terminal",
+      "status": "ready",
+      "themes": ["ascii_crt"],
+      "defaultTheme": "ascii_crt",
+      "tagline": "琥珀荧光屏 · 字符网格 · 扫描线 · 逐字敲出",
+      "useCase": "编程 · 网安 · 命令行 · 硬核技术话题",
+      "swatch": ["#0C0906", "#FFB000", "#FFE2B0"],
+      "source": "lemo-opuscar/styles/ascii-crt/STYLE.md（仅取风格约束，代码原创）"
+    },
+    {
+      "id": "swiss-motion",
+      "label": "瑞士动态排版",
+      "english": "Swiss Motion Typography",
+      "status": "planned",
+      "themes": [],
+      "defaultTheme": "",
+      "tagline": "网格系统 · 大字号无衬线 · 强对比色块",
+      "useCase": "观点输出 · 数据与事实",
+      "swatch": ["#F2F2F2", "#E4002B", "#111111"],
+      "source": "二期候选 · 仅保留主题接口"
+    },
+    {
+      "id": "caption-news",
+      "label": "字幕新闻",
+      "english": "Caption News",
+      "status": "planned",
+      "themes": [],
+      "defaultTheme": "",
+      "tagline": "新闻跑马灯 · 下三分之一字幕条 · 快节奏剪辑",
+      "useCase": "资讯播报 · 热点速览",
+      "swatch": ["#0B1F3A", "#E63946", "#FFFFFF"],
+      "source": "二期候选 · 仅保留主题接口"
+    },
+    {
+      "id": "blueprint",
+      "label": "蓝图",
+      "english": "Blueprint",
+      "status": "planned",
+      "themes": [],
+      "defaultTheme": "",
+      "tagline": "蓝色图纸 · 白色制图线 · 尺寸标注",
+      "useCase": "工程 · 架构 · 结构拆解",
+      "swatch": ["#123A6B", "#DCEBFF", "#FFFFFF"],
+      "source": "二期候选 · 仅保留主题接口"
+    },
+    {
+      "id": "paper-popup",
+      "label": "纸片立体书",
+      "english": "Paper Pop-up",
+      "status": "planned",
+      "themes": [],
+      "defaultTheme": "",
+      "tagline": "折纸层叠 · 纸片弹起 · 柔和投影",
+      "useCase": "故事 · 科普 · 轻松向讲解",
+      "swatch": ["#F7E8C9", "#E07A5F", "#3D405B"],
+      "source": "二期候选 · 仅保留主题接口"
+    },
+    {
+      "id": "ink-wash",
+      "label": "中国水墨",
+      "english": "Chinese Ink Wash",
+      "status": "planned",
+      "themes": [],
+      "defaultTheme": "",
+      "tagline": "宣纸底 · 墨分五色 · 留白与晕染",
+      "useCase": "文史 · 诗词 · 传统文化",
+      "swatch": ["#F4F0E6", "#2B2B2B", "#9E2A2B"],
+      "source": "二期候选 · 仅保留主题接口"
+    }
+  ]
+}
