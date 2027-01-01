@@ -1,8 +1,8 @@
 {
   "name": "pixel-explain",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "知识讲解视频模板工具（多主题）：JSON 脚本 → 像素方格纸 / 暗色科技发布 / 白板讲解 / ASCII 终端 四套主题包 → TTS 配音与句级字幕 → 1920x1080 MP4；内置本地网页工作台",
+  "description": "知识讲解视频模板工具（多主题 · 横竖屏）：JSON 脚本 → 像素方格纸 / 暗色科技发布 / 白板讲解 / ASCII 终端 四套主题包 → TTS 配音与句级字幕 → 16:9 1920x1080 与 9:16 1080x1920 MP4；内置本地网页工作台（内容驱动页签、横竖屏切换、静帧预览与导出）",
   "license": "MIT",
   "engines": {
     "node": ">=18"
@@ -19,7 +19,7 @@
     "render:scene": "node scripts/render.mjs --script examples/example.json --scene s2",
     "spec": "node scripts/script-cli.mjs spec",
     "validate": "node scripts/script-cli.mjs validate",
-    "test": "node --test scripts/test-cli.mjs",
+    "test": "node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs",
     "test:themes": "node scripts/theme-check.mjs",
     "release:check": "node scripts/release-check.mjs",
     "pack:release": "python scripts/pack-release.py",

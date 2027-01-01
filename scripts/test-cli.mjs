@@ -49,7 +49,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8')
 
 /* 一份「错得很全面」的脚本，用来检查校验器的拦截能力 */
 const BAD_SCRIPT = {
-  aspect: '9:16',
+  aspect: '4:3',
   theme: 'nope',
   rate: 'fast',
   extra: true,
@@ -214,7 +214,8 @@ test('spec --json 输出完整的机器可读规范', () => {
   assert.equal(r.status, 0);
   const d = JSON.parse(r.stdout);
   assert.equal(d.version, pkg.version);
-  assert.deepEqual(d.aspects, {available: ['16:9'], reserved: ['9:16']});
+  assert.deepEqual(d.aspects, {available: ['16:9', '9:16'], reserved: []});
+  assert.ok(d.aspects.available.includes('16:9') && d.aspects.available.includes('9:16'));
   assert.equal(d.defaults.aspect, '16:9');
   assert.equal(d.defaults.theme, 'pixel_grid_orange');
   assert.equal(d.defaults.voice, 'zh-CN-YunxiNeural');
@@ -248,6 +249,18 @@ test('spec 文本包含完整规范章节', () => {
   for (const asset of ['cat_laptop', 'pine_tree', 'ramen_shop_cat', 'cloud_plug']) {
     assert.ok(r.stdout.includes(asset), `spec 素材清单缺少 ${asset}`);
   }
+  // 9:16 开启后，规范正文必须把它列为可用画幅并给出分辨率
+  assert.ok(r.stdout.includes('9:16'), 'spec 正文缺少可用画幅 9:16');
+  assert.ok(r.stdout.includes('1080×1920'), 'spec 正文缺少 9:16 分辨率 1080×1920');
+});
+
+test('spec --json 的 aspects 含 16:9 与 9:16，且默认仍是 16:9', () => {
+  const r = runCli(['spec', '--json']);
+  assert.equal(r.status, 0);
+  const d = JSON.parse(r.stdout);
+  assert.deepEqual(d.aspects.available, ['16:9', '9:16']);
+  assert.deepEqual(d.aspects.reserved, []);
+  assert.equal(d.defaults.aspect, '16:9');
 });
 
 test('spec --prompt 是可直接导入给 AI 的提示词', () => {
@@ -308,7 +321,7 @@ test('严格模式：坏脚本被逐条准确拦下（退出码 1）', () => {
   const paths = data.errors.map((e) => `${e.path}=${e.message}`);
   const has = (p, re) => assert.ok(paths.some((s) => s.startsWith(`${p}=`) && re.test(s)), `未拦截 ${p}，实际：\n${paths.join('\n')}`);
   has('$', /未知的顶层字段 "extra"/);
-  has('$.aspect', /9:16.*预留/);
+  has('$.aspect', /未知画幅 "4:3"/);
   has('$.theme', /未知主题 "nope"/);
   has('$.rate', /语速格式不对/);
   has('scenes[0].title', /超过 24 字上限（当前 25 字）/);
@@ -323,7 +336,19 @@ test('严格模式：坏脚本被逐条准确拦下（退出码 1）', () => {
   has('scenes[2].right.footer_tags', /最多 2 个（当前 3 个）/);
   has('scenes[2].narration', /非空/);
   assert.ok(data.errors.every((e) => typeof e.message === 'string' && e.message.length > 0));
-  assert.ok(data.errors.some((e) => e.hint && e.hint.includes('请把 aspect 改成')));
+  assert.ok(data.errors.some((e) => e.path === '$.aspect' && e.hint && e.hint.includes('16:9')));
+});
+
+test('9:16 竖屏画幅已开放：portrait.json 校验通过，meta.aspect=9:16', () => {
+  const {status, data} = runCliJson(['validate', 'examples/portrait.json']);
+  assert.equal(status, 0, JSON.stringify(data.errors));
+  assert.equal(data.ok, true);
+  assert.equal(data.meta.aspect, '9:16');
+  assert.equal(data.stats.scenes, 4);
+  assert.deepEqual(
+    data.scenes.map((s) => s.type),
+    ['section_title', 'compare_cards', 'metaphor_ui', 'summary'],
+  );
 });
 
 test('--lenient：只把渲染端可兜底的项降级为提示', () => {

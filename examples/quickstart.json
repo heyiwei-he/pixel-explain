@@ -1,0 +1,88 @@
+{
+  "aspect": "16:9",
+  "theme": "pixel_grid_orange",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "section_title",
+      "section": "01 / 开场",
+      "title": "为什么熬夜越熬越精神？",
+      "subtitle": "腺苷与咖啡因的拉锯战",
+      "mascot": "cat_laptop",
+      "narration": "明明困得不行，为什么再撑一会儿反而清醒了？这背后是大脑里两种物质在较劲。"
+    },
+    {
+      "id": "s2",
+      "type": "metaphor_ui",
+      "section": "02 / 打比方",
+      "left": {
+        "label": "比喻示意 · 占座",
+        "scene_asset": "ramen_shop_cat"
+      },
+      "right": {
+        "header_left": "大脑里",
+        "header_right": "腺苷小票",
+        "item_asset": "ledger_book",
+        "item_title": "困意账单",
+        "options": ["睡觉", "咖啡"],
+        "cta": "先睡为好",
+        "footer_tags": ["熬夜：小票越攒越多", "睡觉：全部清零"]
+      },
+      "narration": "把困意想成店里越攒越多的小票，而腺苷就是那个占座的人。你清醒得越久，占住的座位就越多，脑子就越来越困。"
+    },
+    {
+      "id": "s3",
+      "type": "compare_cards",
+      "section": "03 / 对比",
+      "cards": [
+        {
+          "title": "咖啡因",
+          "sub": "更会抢座",
+          "icon": "cloud_plug",
+          "tint": "mint",
+          "caption_title": "冒名顶替",
+          "caption_desc": "长得像腺苷，先一步把困意座位占住"
+        },
+        {
+          "title": "补觉",
+          "sub": "清空账单",
+          "icon": "ledger_book",
+          "tint": "amber",
+          "caption_title": "全部结清",
+          "caption_desc": "睡着后大脑把攒下的腺苷慢慢清掉"
+        }
+      ],
+      "narration": "咖啡因长得像腺苷，能抢先把座位占住，让你暂时不困；但小票不会消失，真正能清零的只有补觉。"
+    },
+    {
+      "id": "s4",
+      "type": "metaphor_ui",
+      "section": "04 / 再打个比方",
+      "left": {
+        "label": "比喻示意 · 透支",
+        "scene_asset": "ramen_shop_cat"
+      },
+      "right": {
+        "header_left": "身体",
+        "header_right": "困意信用卡",
+        "item_asset": "toolbox",
+        "item_title": "透支额度",
+        "options": ["再撑会儿", "再喝一杯"],
+        "cta": "先透支",
+        "footer_tags": ["咖啡因：临时提额", "熬夜：滚利息"]
+      },
+      "narration": "所以后半夜的清醒，更像是刷了困意的信用卡。额度看着变多了，账单却在后面等着。"
+    },
+    {
+      "id": "s5",
+      "type": "section_title",
+      "section": "05 / 收束",
+      "title": "清醒不是免费的",
+      "subtitle": "熬过的夜，总要连本带利还",
+      "mascot": "cat_wave",
+      "narration": "下次觉得越熬越精神时，记得那不是不困，只是困意还没结账。"
+    }
+  ]
+}

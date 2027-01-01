@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * pixel-explain 网页工作台（v2 第一版：整体网页布局，16:9 横屏优先，9:16 竖屏后续版本加入）
+ * pixel-explain 网页工作台（v2：16:9 横屏 + 9:16 竖屏；场景页签完全由当前脚本 scenes 驱动）
  *
  *   node scripts/web.mjs            → http://127.0.0.1:4173
  *   PORT=5000 node scripts/web.mjs  → 自定义端口
  *
  * 只依赖 Node 内置模块 + 项目已有依赖（@remotion/bundler、@remotion/renderer）。
- * 提供：元数据（主题包/示例/音色）、脚本校验、AI 提示词、Remotion 静帧预览、MP4 导出任务（调用 scripts/render.mjs）。
+ * 提供：元数据（主题包/版式注册表/示例/音色/画幅）、脚本校验、AI 提示词、Remotion 静帧预览、MP4 导出任务（调用 scripts/render.mjs）。
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,6 +22,7 @@ import {
   pickPreviewFrame,
   normalizeText,
 } from './lib/preview-core.mjs';
+import {loadSceneRegistry, decorateScenes} from './lib/scene-registry.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +54,7 @@ const loadConfig = () => ({
   themePacks: readJsonSafe(path.join(ROOT, 'config/theme-packs.json'), {version: 2, default: 'pixel', packs: []}),
   manifest: readJsonSafe(path.join(ROOT, 'assets/manifest.json'), {assets: {}}),
   pkg: readJsonSafe(path.join(ROOT, 'package.json'), {version: '0.0.0', name: 'pixel-explain'}),
+  sceneTypes: loadSceneRegistry(ROOT),
 });
 
 const findBrowser = () => {
@@ -111,19 +113,21 @@ const getBundle = () => {
 
 const previewStats = {lastMs: 0, count: 0, lastScene: null, lastTheme: null};
 
-const renderPreviewPng = async ({script, theme, sceneId, frame}) => {
+const renderPreviewPng = async ({script, theme, sceneId, frame, aspect}) => {
   const cfg = loadConfig();
-  const norm = normalizeScript(script, cfg);
+  let raw = script;
+  if (raw && typeof raw === 'object' && typeof aspect === 'string' && aspect) raw = {...raw, aspect};
+  const norm = normalizeScript(raw, cfg);
   const themeName = theme && cfg.themes[theme] ? theme : norm.themeName;
   const themeDef = cfg.themes[themeName];
-  const aspect = cfg.aspects[norm.aspectKey];
+  const aspectDef = cfg.aspects[norm.aspectKey];
   const idx = sceneId ? norm.scenes.findIndex((s) => s.id === sceneId) : 0;
   if (idx < 0) throw new Error(`找不到场景 ${sceneId}`);
   const sc = norm.scenes[idx];
-  const fps = aspect.fps;
-  const width = aspect.width;
-  const height = aspect.height;
-  const tl = buildPseudoTimeline(sc.narration, {fps, softChars: aspect.caption.softChars, minSeconds: aspect.minSceneSeconds});
+  const fps = aspectDef.fps;
+  const width = aspectDef.width;
+  const height = aspectDef.height;
+  const tl = buildPseudoTimeline(sc.narration, {fps, softChars: aspectDef.caption.softChars, minSeconds: aspectDef.minSceneSeconds});
   const settledFrame = typeof frame === 'number' && Number.isFinite(frame) ? Math.max(0, Math.min(tl.frames - 1, Math.round(frame))) : pickPreviewFrame(tl.frames);
 
   const {placeholder, resolve} = buildAssetResolver(cfg.manifest, ROOT);
@@ -205,6 +209,9 @@ const renderPreviewPng = async ({script, theme, sceneId, frame}) => {
       sceneType: sc.data.type,
       theme: themeName,
       aspect: norm.aspectKey,
+      fps,
+      width,
+      height,
       frame: settledFrame,
       frames: tl.frames,
       seconds: Number((tl.frames / fps).toFixed(2)),
@@ -352,22 +359,28 @@ const createExportJob = ({body}) => {
   const voice = String(body.voice || script.voice || 'zh-CN-YunxiNeural');
   const rate = String(body.rate || script.rate || '+0%');
   if (!/^[+-]\d+%$/.test(rate)) throw new Error('语速格式应为 [+-]数字%，例如 +0%、+10%');
+  const aspect = String(body.aspect || script.aspect || '16:9');
+  if (!cfg.aspects[aspect]) throw new Error(`未知画幅 "${aspect}"（可选：${Object.keys(cfg.aspects).join(' / ')}）`);
+  if (!cfg.aspects[aspect].enabled) throw new Error(`画幅 "${aspect}" 尚未开放（config/aspects.json 中 enabled=false）`);
   // 先用与渲染端同源的规范化逻辑做一遍预检，尽早给出可读错误
-  const norm = normalizeScript({...script, theme}, cfg);
+  const norm = normalizeScript({...script, theme, aspect}, cfg);
   if (norm.scenes.length === 0) throw new Error('脚本没有场景');
   const slug = slugify(body.name || script._name || 'my-video');
+  // 16:9 保持原有命名（兼容既有缓存）；非 16:9 追加画幅后缀，避免与横屏成片/缓存互相覆盖
+  const suffix = aspect === '16:9' ? '' : `--${aspect.replace(':', 'x')}`;
   fs.mkdirSync(SCRIPT_DIR, {recursive: true});
   fs.mkdirSync(OUT_DIR, {recursive: true});
-  // 同一脚本 + 同一主题固定使用同一个临时脚本名 → 复用 build/<slug>--<theme>/ 的片段缓存
-  const scriptPath = path.join(SCRIPT_DIR, `${slug}--${theme}.json`);
-  fs.writeFileSync(scriptPath, JSON.stringify({...script, theme, voice, rate}, null, 2) + '\n', 'utf-8');
-  const outPath = path.join(OUT_DIR, `${slug}--${theme}.mp4`);
+  // 同一脚本 + 同一主题 + 同一画幅固定使用同一个临时脚本名 → 复用 build/<slug>--<theme>[-9x16]/ 的片段缓存
+  const scriptPath = path.join(SCRIPT_DIR, `${slug}--${theme}${suffix}.json`);
+  fs.writeFileSync(scriptPath, JSON.stringify({...script, aspect, theme, voice, rate}, null, 2) + '\n', 'utf-8');
+  const outPath = path.join(OUT_DIR, `${slug}--${theme}${suffix}.mp4`);
   const job = {
     id: sha(`${Date.now()}-${Math.random()}`).slice(0, 12),
     status: 'queued',
     phase: 'queued',
     progress: 0,
     log: [],
+    aspect,
     theme,
     voice,
     rate,
@@ -391,6 +404,7 @@ const jobPublic = (job) => ({
   status: job.status,
   phase: job.phase,
   progress: job.progress,
+  aspect: job.aspect,
   theme: job.theme,
   voice: job.voice,
   rate: job.rate,
@@ -490,9 +504,11 @@ const serveFile = (res, filePath, {head = false, download = null} = {}) => {
 const listExamples = () => {
   const dir = path.join(ROOT, 'examples');
   const meta = {
-    'showcase.json': {title: '四主题验收示例', desc: '4 个场景覆盖 标题/对比/比喻/总结，约 30 秒；一键切换四套主题验收用'},
-    'example.json': {title: '完整示例 · AI 怎么替你点面?', desc: '7 个场景约 68 秒，像素风 v1 完整演示'},
-    'minimal.json': {title: '最小示例 · 任务书 3 场景', desc: '16 秒最短成片，适合快速试跑'},
+    'quickstart.json': {title: '默认示例 · 为什么熬夜越熬越精神？', desc: '5 个场景：标题页 ×2、比喻界面 ×2、对比卡 ×1；版式按内容取用，不强求四类齐全'},
+    'showcase.json': {title: '四主题验收示例（风格验收用）', desc: '4 个场景恰好四种版式各一，只用于对比四套主题风格；写脚本不必凑齐四类'},
+    'portrait.json': {title: '竖屏示例 · 9:16', desc: '与 showcase 同款四场景的 1080×1920 竖屏脚本（aspect=9:16）'},
+    'example.json': {title: '完整示例 · AI 怎么替你点面?', desc: '7 个场景约 68 秒，像素风完整演示'},
+    'minimal.json': {title: '最小示例 · 3 个场景', desc: '16 秒最短成片，适合快速试跑'},
     'theme-test.json': {title: '风格测试脚本', desc: '风格线测试用脚本'},
     'theme-stress.json': {title: '压力测试脚本', desc: '满字数上限文案，检查版式不溢出'},
   };
@@ -543,16 +559,19 @@ const getMeta = () => {
   }));
   const aspects = Object.entries(cfg.aspects).map(([key, a]) => ({
     key,
+    label: key === '9:16' ? '竖屏' : key === '16:9' ? '横屏' : '画幅',
     enabled: Boolean(a.enabled),
     width: a.width,
     height: a.height,
     fps: a.fps,
+    aspect: Number((a.width / a.height).toFixed(4)),
   }));
+  const firstEnabled = aspects.find((a) => a.enabled)?.key ?? '16:9';
   return {
     name: cfg.pkg.name,
     version: cfg.pkg.version,
     aspects,
-    defaultAspect: '16:9',
+    defaultAspect: firstEnabled,
     packs,
     themes,
     defaultTheme: 'pixel_grid_orange',
@@ -565,13 +584,9 @@ const getMeta = () => {
       {id: 'zh-CN-YunyangNeural', label: '云扬 · 男声 · 新闻'},
     ],
     rates: ['-10%', '-5%', '+0%', '+5%', '+10%'],
-    defaults: {theme: 'pixel_grid_orange', voice: 'zh-CN-YunxiNeural', rate: '+0%', aspect: '16:9'},
-    sceneTypes: [
-      {type: 'section_title', label: '标题页', desc: '章节标题 · 逐字显现 · 吉祥物'},
-      {type: 'compare_cards', label: '对比卡', desc: '左右分栏 · 两张对比卡片'},
-      {type: 'metaphor_ui', label: '比喻界面', desc: '左比喻场景 + 右界面示意'},
-      {type: 'summary', label: '总结页', desc: '要点清单 + 收尾金句'},
-    ],
+    defaults: {theme: 'pixel_grid_orange', voice: 'zh-CN-YunxiNeural', rate: '+0%', aspect: firstEnabled},
+    // 版式元数据（中文名 / 说明 / 图标 / 页签标题规则）统一来自 config/scene-types.json 注册表
+    sceneTypes: cfg.sceneTypes.map((t) => ({...t, known: true})),
     limits: cfg.limits,
     preview: {lastMs: previewStats.lastMs, count: previewStats.count},
     server: {port: PORT, host: HOST},
@@ -630,7 +645,23 @@ const handleApi = async (req, res, urlObj) => {
 
   if (pathname === '/api/validate' && method === 'POST') {
     const body = await readBody(req);
-    const text = typeof body.script === 'string' ? body.script : JSON.stringify(body.script ?? null, null, 2);
+    let text;
+    let rawObj = null;
+    if (typeof body.script === 'string') {
+      text = body.script;
+      try {
+        rawObj = JSON.parse(text.replace(/^\uFEFF/, ''));
+      } catch {
+        rawObj = null;
+      }
+    } else {
+      rawObj = body.script ?? null;
+      // 画幅切换属于工作台的运行时覆盖：校验时把有效画幅写进临时脚本，不修改用户编辑器里的 JSON
+      if (rawObj && typeof rawObj === 'object' && typeof body.aspect === 'string' && body.aspect) {
+        rawObj = {...rawObj, aspect: body.aspect};
+      }
+      text = JSON.stringify(rawObj, null, 2);
+    }
     const r = runCli(['validate', '-', '--json'], text);
     let parsed = null;
     try {
@@ -638,6 +669,10 @@ const handleApi = async (req, res, urlObj) => {
     } catch {
       return sendJson(res, 500, {ok: false, errors: [{path: '$', message: r.stderr || r.stdout || '校验器无输出'}], warnings: [], scenes: [], stats: {}});
     }
+    const cfg = loadConfig();
+    // 场景页签数据：完全按当前脚本 scenes 顺序映射，补上内容标题 navTitle 与注册表元数据 typeMeta
+    parsed.scenes = decorateScenes(parsed, rawObj, cfg.sceneTypes);
+    parsed.scriptSceneCount = Array.isArray(rawObj?.scenes) ? rawObj.scenes.length : 0;
     return sendJson(res, 200, parsed);
   }
 
@@ -648,10 +683,16 @@ const handleApi = async (req, res, urlObj) => {
     if (r.status !== 0) return sendJson(res, 500, {error: r.stderr || r.stdout || '生成规范失败'});
     const cfg = loadConfig();
     const themeName = body.theme && cfg.themes[body.theme] ? body.theme : 'pixel_grid_orange';
-    const lead = topic
-      ? `【本次主题】${topic}\n【指定主题包 theme】${themeName}\n\n`
-      : '';
-    return sendJson(res, 200, {prompt: lead + r.stdout, theme: themeName});
+    const aspectKey = body.aspect && cfg.aspects[body.aspect] ? body.aspect : '';
+    const leadLines = [];
+    if (topic) leadLines.push(`【本次主题】${topic}`);
+    leadLines.push(`【指定主题包 theme】${themeName}`);
+    if (aspectKey) {
+      const a = cfg.aspects[aspectKey];
+      leadLines.push(`【指定画幅 aspect】${aspectKey}（${a.width}×${a.height}，${aspectKey === '9:16' ? '竖屏' : '横屏'}；脚本顶层写 "aspect": "${aspectKey}"）`);
+    }
+    const lead = leadLines.length ? `${leadLines.join('\n')}\n\n` : '';
+    return sendJson(res, 200, {prompt: lead + r.stdout, theme: themeName, aspect: aspectKey || null});
   }
 
   if (pathname === '/api/spec-json' && method === 'GET') {
@@ -671,6 +712,7 @@ const handleApi = async (req, res, urlObj) => {
         theme: body.theme,
         sceneId: body.sceneId,
         frame: body.frame,
+        aspect: body.aspect,
       });
       res.writeHead(200, {
         'Content-Type': 'image/png',

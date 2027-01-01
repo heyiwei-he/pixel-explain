@@ -470,7 +470,7 @@ const DomCompare: React.FC<{scene: CompareCardsData & TimelineMeta; frame: numbe
   const C = A.compareCards;
   const contentW = A.width - A.safe.left - A.safe.right;
   return (
-    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: contentW, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', gap: C.gap, alignItems: 'center', justifyContent: 'center'}}>
+    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: contentW, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', flexDirection: C.direction, gap: C.gap, alignItems: 'center', justifyContent: 'center'}}>
       {scene.cards.slice(0, 2).map((card, i) => (
         <DomCompareCard key={i} card={card} frame={frame} delay={i === 0 ? C.enter.leftDelay : C.enter.rightDelay} index={i} />
       ))}
@@ -496,7 +496,7 @@ const DomMetaphor: React.FC<{scene: MetaphorUiData & TimelineMeta; frame: number
   const ctaPress = frame >= E.ctaDelay + 16 && (frame - E.ctaDelay - 16) % R.cta.pressEvery < R.cta.pressHold;
 
   return (
-    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', gap: M.gap, alignItems: 'center', justifyContent: 'center'}}>
+    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', flexDirection: M.direction, gap: M.gap, alignItems: 'center', justifyContent: 'center'}}>
       {/* 左比喻 */}
       <div style={k.panel(M.leftWidth, M.panelHeight, enterStyle({frame, delay: E.panelDelay, fromY: 30}))}>
         {!k.isDark ? <WbDrawFrame w={M.leftWidth} h={M.panelHeight} radius={k.radius} delay={E.panelDelay} frame={frame} color={c.ink} /> : null}
@@ -695,21 +695,23 @@ const DomSummary: React.FC<{scene: SummaryData & TimelineMeta; frame: number}> =
   const c = theme.colors;
   const S = A.summary;
   const innerW = S.panelWidth - S.panelPad * 2;
-  const titleLayout = useTitleLayout(scene.title, innerW, S.titleSteps, S.titleUnitThresholds, S.titleMaxLines, true);
+  // 标题行左侧有固定标题条与 gap，换行宽度需扣除（竖屏长标题尤其关键）
+  const titleTextW = innerW - S.titleBar.width - S.titleBar.gap;
+  const titleLayout = useTitleLayout(scene.title, titleTextW, S.titleSteps, S.titleUnitThresholds, S.titleMaxLines, true);
   const pointFont = fitFontSize(scene.points[0] ?? '', [S.points.fontSize, S.points.fontMin], innerW - S.points.badgeSize - S.points.padX * 2 - 24, false);
   const closingFont = fitFontSize(scene.closing, [S.closing.fontSize, 30], innerW - 80, false);
 
   return (
-    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', gap: S.gap, alignItems: 'center', justifyContent: 'center'}}>
+    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', flexDirection: S.direction, gap: S.gap, alignItems: 'center', justifyContent: 'center'}}>
       <div style={k.panel(S.panelWidth, S.panelHeight, enterStyle({frame, delay: S.enter.panelDelay, fromY: 30}))}>
         {!k.isDark ? <WbDrawFrame w={S.panelWidth} h={S.panelHeight} radius={k.radius} delay={S.enter.panelDelay} frame={frame} color={c.ink} /> : null}
         <div style={{padding: S.panelPad, height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column'}}>
           {/* 标题 */}
           <div style={{display: 'flex', alignItems: 'center', gap: S.titleBar.gap, ...enterStyle({frame, delay: S.enter.titleDelay, fromY: 14})}}>
-            <div style={{width: S.titleBar.width, height: S.titleBar.height, borderRadius: 4, background: k.isDark ? c.inkMute : c.accent, transform: 'rotate(-2deg)'}} />
-            <div>
+            <div style={{width: S.titleBar.width, height: S.titleBar.height, borderRadius: 4, background: k.isDark ? c.inkMute : c.accent, transform: 'rotate(-2deg)', flexShrink: 0}} />
+            <div style={{flex: 1, minWidth: 0}}>
               {titleLayout.lines.map((line, i) => (
-                <div key={i} style={{fontFamily: k.fontLatin, fontWeight: k.isDark ? 600 : 400, fontSize: titleLayout.fontSize, lineHeight: S.titleLineHeight, color: k.titleColor}}>
+                <div key={i} style={{fontFamily: k.fontLatin, fontWeight: k.isDark ? 600 : 400, fontSize: titleLayout.fontSize, lineHeight: S.titleLineHeight, color: k.titleColor, whiteSpace: 'pre'}}>
                   {line}
                 </div>
               ))}
@@ -909,7 +911,7 @@ const CrtCompare: React.FC<{scene: CompareCardsData & TimelineMeta; frame: numbe
   const {cfg: A} = usePixel();
   const C = A.compareCards;
   return (
-    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', gap: C.gap, alignItems: 'center', justifyContent: 'center'}}>
+    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', flexDirection: C.direction, gap: C.gap, alignItems: 'center', justifyContent: 'center'}}>
       {scene.cards.slice(0, 2).map((card, i) => {
         const desc = wrapCols(card.caption_desc, 38);
         return (
@@ -942,7 +944,7 @@ const CrtMetaphor: React.FC<{scene: MetaphorUiData & TimelineMeta; frame: number
   const M = A.metaphorUi;
   const E = M.enter;
   return (
-    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', gap: M.gap, alignItems: 'center', justifyContent: 'center'}}>
+    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', flexDirection: M.direction, gap: M.gap, alignItems: 'center', justifyContent: 'center'}}>
       <CrtFrame
         w={M.leftWidth}
         h={M.panelHeight}
@@ -988,7 +990,7 @@ const CrtSummary: React.FC<{scene: SummaryData & TimelineMeta; frame: number}> =
   const S = A.summary;
   const titleLines = wrapCols(scene.title, 60);
   return (
-    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', gap: S.gap, alignItems: 'center', justifyContent: 'center'}}>
+    <div style={{position: 'absolute', left: A.safe.left, top: A.safe.top, width: A.width - A.safe.left - A.safe.right, height: A.height - A.safe.top - A.safe.bottom, display: 'flex', flexDirection: S.direction, gap: S.gap, alignItems: 'center', justifyContent: 'center'}}>
       <CrtFrame
         w={S.panelWidth}
         h={S.panelHeight}

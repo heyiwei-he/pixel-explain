@@ -17,15 +17,17 @@ export const SummaryScene: React.FC<{scene: SummaryData & TimelineMeta; frame: n
   const contentW = A.width - A.safe.left - A.safe.right;
   const contentH = A.height - A.safe.top - A.safe.bottom;
 
+  const innerW = S.panelWidth - S.panelPad * 2;
+  // 标题行左侧有固定标题条与 gap，文本可用宽必须扣除，否则竖屏长标题会越过右内边距
+  const titleTextW = innerW - S.titleBar.width - S.titleBar.gap;
+
   const titleUnits = textUnits(scene.title, true);
   let stepIdx = S.titleUnitThresholds.findIndex((th) => titleUnits <= th);
   if (stepIdx === -1) {
     stepIdx = S.titleSteps.length - 1;
   }
   const titleFont = S.titleSteps[stepIdx];
-  const titleLines = wrapText(scene.title, (S.panelWidth - S.panelPad * 2) / titleFont, S.titleMaxLines, true);
-
-  const innerW = S.panelWidth - S.panelPad * 2;
+  const titleLines = wrapText(scene.title, titleTextW / titleFont, S.titleMaxLines, true);
   const pointFont = fitFontSize(
     scene.points[0] ?? '',
     [S.points.fontSize, S.points.fontMin],
@@ -86,7 +88,7 @@ export const SummaryScene: React.FC<{scene: SummaryData & TimelineMeta; frame: n
           }}
         >
           <div style={{width: S.titleBar.width, height: S.titleBar.height, backgroundColor: c.accent, flexShrink: 0}} />
-          <div style={{minWidth: 0}}>
+          <div style={{flex: 1, minWidth: 0}}>
             {titleLines.map((line, i) => (
               <div
                 key={i}

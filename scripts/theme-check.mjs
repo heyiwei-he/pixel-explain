@@ -20,7 +20,7 @@ const ROOT = path.resolve(__dirname, '..');
 const require = createRequire(import.meta.url);
 
 const parseArgs = (argv) => {
-  const out = {script: 'examples/showcase.json', out: 'out/themes/stills', themes: null, frame: 230, duration: 300, genStress: false};
+  const out = {script: 'examples/showcase.json', out: 'out/themes/stills', themes: null, aspect: null, frame: 230, duration: 300, genStress: false};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) continue;
@@ -34,6 +34,7 @@ const parseArgs = (argv) => {
     else if (key === 'script') out.script = val;
     else if (key === 'out') out.out = val;
     else if (key === 'themes') out.themes = val;
+    else if (key === 'aspect') out.aspect = val;
     else if (key === 'frame') out.frame = Number(val);
     else if (key === 'duration') out.duration = Number(val);
   }
@@ -56,8 +57,8 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf-8'));
 /* ------------------------------------------------------------------ 压测脚本生成 */
 const pad = (n, ch) => ch.repeat(n);
 
-const buildStressScript = () => ({
-  aspect: '16:9',
+const buildStressScript = (aspectKey = '16:9') => ({
+  aspect: aspectKey,
   theme: 'pixel_grid_orange',
   voice: 'zh-CN-YunxiNeural',
   rate: '+0%',
@@ -129,7 +130,7 @@ const main = async () => {
   const args = parseArgs(process.argv.slice(2));
   if (args.genStress) {
     const target = path.join(ROOT, 'examples', 'theme-stress.json');
-    fs.writeFileSync(target, JSON.stringify(buildStressScript(), null, 2) + '\n', 'utf-8');
+    fs.writeFileSync(target, JSON.stringify(buildStressScript(args.aspect || '16:9'), null, 2) + '\n', 'utf-8');
     console.log(`[gen] ${target}`);
     return;
   }
@@ -144,11 +145,18 @@ const main = async () => {
     ? args.themes.split(',').map((s) => s.trim()).filter(Boolean)
     : Object.keys(themes);
 
-  const aspect = aspects[raw.aspect || '16:9'];
+  const aspectKey = args.aspect || raw.aspect || '16:9';
+  const aspect = aspects[aspectKey];
+  if (!aspect) throw new Error(`未知 aspect "${aspectKey}"（可选：${Object.keys(aspects).join(' / ')}）`);
+  if (!aspect.enabled) {
+    const openKeys = Object.keys(aspects).filter((k) => aspects[k].enabled);
+    throw new Error(`画幅 "${aspectKey}" 尚未开放（config/aspects.json 中 enabled=false）。当前可用：${openKeys.join(' / ')}。`);
+  }
   const width = aspect.width;
   const height = aspect.height;
   const fps = aspect.fps;
   const durationInFrames = args.duration;
+  console.log(`[theme-check] aspect=${aspectKey} ${width}x${height}@${fps} · frame=${args.frame} · ${args.themes ? `themes=${args.themes}` : 'all themes'}`);
 
   // 全量素材映射（缺失回退占位）
   const assets = {};
@@ -191,7 +199,7 @@ const main = async () => {
       const props = {
         scene,
         themeName,
-        aspect: raw.aspect || '16:9',
+        aspect: aspectKey,
         width,
         height,
         fps,

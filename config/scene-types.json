@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "comment": "场景版式注册表：网页工作台、脚本规范 CLI 与文档的版式元数据唯一来源。新增版式时在 types 里登记（type 必须与 src/ 渲染分支、script-cli 校验分支同步实现），前端与 /api/meta 自动识别，无需改前端。",
+  "types": [
+    {
+      "type": "section_title",
+      "label": "标题页",
+      "short": "标题",
+      "glyph": "T",
+      "desc": "章节标题 · 逐字显现 · 吉祥物",
+      "navHint": "页签主标题取 title 字段"
+    },
+    {
+      "type": "compare_cards",
+      "label": "对比卡",
+      "short": "对比",
+      "glyph": "⇄",
+      "desc": "双栏对比 · 两张卡片",
+      "navHint": "页签主标题取两张卡片标题组合（A vs B）"
+    },
+    {
+      "type": "metaphor_ui",
+      "label": "比喻界面",
+      "short": "比喻",
+      "glyph": "◧",
+      "desc": "左比喻场景 + 右界面示意",
+      "navHint": "页签主标题取 left.label，缺省用列表项标题或旁白首句"
+    },
+    {
+      "type": "summary",
+      "label": "总结页",
+      "short": "总结",
+      "glyph": "☰",
+      "desc": "要点清单 + 收尾金句",
+      "navHint": "页签主标题取 title 字段"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "_comment": "文本槽位上限（代码层硬约束）：超长时确定性截断并写入警告，防止文案撑爆版面。",
   "section": 34,
+  "nav_title": 16,
   "section_title": {
     "title": 24,
     "subtitle": 26,

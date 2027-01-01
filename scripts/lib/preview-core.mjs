@@ -84,7 +84,7 @@ export const normalizeScript = (raw, {themes, limits, aspects}) => {
   const aspectKey = raw.aspect || '16:9';
   const aspect = aspects[aspectKey];
   if (!aspect) throw new Error(`未知画幅 "${aspectKey}"`);
-  if (!aspect.enabled) throw new Error(`画幅 "${aspectKey}" 为后续版本预留（当前仅支持 16:9 横屏）`);
+  if (!aspect.enabled) throw new Error(`画幅 "${aspectKey}" 尚未开放（config/aspects.json 中 enabled=false）`);
   if (!Array.isArray(raw.scenes) || raw.scenes.length === 0) throw new Error('脚本缺少非空 scenes 数组');
   const seen = new Set();
   const scenes = raw.scenes.map((r, idx) => {

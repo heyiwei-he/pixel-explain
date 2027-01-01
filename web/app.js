@@ -1,10 +1,12 @@
-/* PIXEL NOTES STUDIO · 网页工作台前端（无框架，原生 JS） */
+/* PIXEL NOTES STUDIO · 网页工作台前端（无框架，原生 JS）
+ * v2.1：场景页签完全由当前脚本 scenes 动态生成（内容标题 + 注册表版式元数据，不硬编码版式）；
+ *       支持 16:9 横屏 / 9:16 竖屏切换（以 /api/meta 的 enabled 为准）。
+ */
 (() => {
   'use strict';
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const state = {
     meta: null,
@@ -13,12 +15,14 @@
     validation: null,
     theme: 'pixel_grid_orange',
     pack: 'pixel',
+    aspect: '16:9',
+    typeMap: new Map(),
     sceneId: null,
     scenes: [],
     previewUrl: null,
     previewSeq: 0,
     previewBusy: false,
-    exampleFile: 'showcase.json',
+    exampleFile: 'quickstart.json',
     jobId: null,
     jobTimer: null,
     jobRunning: false,
@@ -26,7 +30,6 @@
     pendingExample: null,
   };
 
-  const TYPE_LABEL = {section_title: '标题页', compare_cards: '对比卡', metaphor_ui: '比喻界面', summary: '总结页'};
   const PHASE_LABEL = {
     queued: '排队中',
     starting: '启动渲染进程',
@@ -77,17 +80,87 @@
   };
 
   const fmtMB = (bytes) => `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  const escapeHtml = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+
+  /* ------------------------------------------------------------------ 版式元数据（全部来自后台注册表 /api/meta） */
+  const genericSceneMeta = (type) => {
+    const name = String(type ?? '?') || '?';
+    return {type: name, label: name, short: name, glyph: '◇', desc: '未注册的版式：按类型名兜底显示', known: false};
+  };
+  const typeMeta = (type) => state.typeMap.get(type) || genericSceneMeta(type);
+  const sceneMeta = (scene) => scene?.typeMeta || typeMeta(scene?.type);
+
+  /* ------------------------------------------------------------------ 画幅 */
+  const aspectDef = (key = state.aspect) => state.meta?.aspects?.find((a) => a.key === key) || null;
+  const aspectLabel = (key = state.aspect) => {
+    const a = aspectDef(key);
+    return a?.label || (key === '9:16' ? '竖屏' : key === '16:9' ? '横屏' : '画幅');
+  };
+
+  const renderAspectSwitch = () => {
+    const wrap = $('#aspectSwitch');
+    const defs = state.meta.aspects || [];
+    wrap.innerHTML = defs
+      .map((a) => {
+        const active = a.key === state.aspect;
+        const sub = a.enabled ? `${a.label} · 已开放` : `${a.label} · 预留`;
+        const title = a.enabled
+          ? `${a.label} ${a.width}×${a.height} @ ${a.fps}fps`
+          : `画幅 ${a.key}（${a.width}×${a.height}）尚未开放（config/aspects.json enabled=false）`;
+        return `<button class="aspect-btn ${a.enabled ? '' : 'disabled'} ${active ? 'active' : ''}" data-aspect="${escapeHtml(a.key)}" role="tab" aria-selected="${active}" ${a.enabled ? '' : 'disabled'} title="${escapeHtml(title)}">
+          <b>${escapeHtml(a.key)}</b><span>${escapeHtml(sub)}</span>
+        </button>`;
+      })
+      .join('');
+    $$('.aspect-btn', wrap).forEach((btn) => btn.addEventListener('click', () => setAspect(btn.dataset.aspect)));
+  };
+
+  const applyAspectUi = () => {
+    $$('#aspectSwitch .aspect-btn').forEach((btn) => {
+      const active = btn.dataset.aspect === state.aspect;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    const a = aspectDef();
+    $('#aspectPill').textContent = a ? `${a.width}×${a.height} · ${a.fps}fps · ${a.key}` : state.aspect;
+    const frame = $('#stageFrame');
+    frame.classList.toggle('portrait', state.aspect === '9:16');
+    frame.dataset.aspect = state.aspect;
+    $('#stageCap').textContent = `${state.aspect} ${aspectLabel()}静帧预览 · 按估算时间轴取帧，不含音轨`;
+    if (!state.sceneId) {
+      const empty = $('#stageEmptyText');
+      if (empty) empty.textContent = `在左侧编辑或载入脚本，这里显示当前场景的 ${state.aspect} ${aspectLabel()}静帧预览`;
+    }
+    updateExportNote();
+  };
+
+  const setAspect = (key) => {
+    const a = aspectDef(key);
+    if (!a || !a.enabled || state.aspect === key) return;
+    state.aspect = key;
+    state.previewSeq += 1; // 丢弃旧画幅的在途预览
+    applyAspectUi();
+    // 画幅影响字幕切句/单行容量校验与静帧预览：切画幅后重新校验并刷新
+    if (state.script) onScriptChanged(true);
+    toast(`已切换画幅：${key} ${a.label}（${a.width}×${a.height}）`);
+  };
 
   /* ------------------------------------------------------------------ 元数据渲染 */
   const renderMeta = () => {
     const {meta} = state;
     $('#verLabel').textContent = meta.version;
-    // 画幅
-    const a169 = meta.aspects.find((a) => a.key === '16:9');
-    if (a169) $('#aspectPill').textContent = `${a169.width}×${a169.height} · ${a169.fps}fps · 16:9`;
+    // 版式注册表 → 前端查表（未知类型走 genericSceneMeta 兜底）
+    state.typeMap = new Map((meta.sceneTypes || []).filter((t) => t && t.type).map((t) => [t.type, {...t, known: t.known !== false}]));
+    // 画幅：默认取后台下发 / 第一个已开放画幅
+    if (!aspectDef(state.aspect) || !aspectDef(state.aspect)?.enabled) {
+      const first = (meta.aspects || []).find((a) => a.enabled);
+      if (first) state.aspect = first.key;
+    }
+    renderAspectSwitch();
+    applyAspectUi();
     // 音色 / 语速
     const voiceSel = $('#voiceSel');
-    voiceSel.innerHTML = meta.voices.map((v) => `<option value="${v.id}">${v.label}</option>`).join('');
+    voiceSel.innerHTML = meta.voices.map((v) => `<option value="${v.id}">${escapeHtml(v.label)}</option>`).join('');
     voiceSel.value = meta.defaults.voice;
     const rateSel = $('#rateSel');
     rateSel.innerHTML = meta.rates.map((r) => `<option value="${r}">${r === '+0%' ? '+0%（原速）' : r}</option>`).join('');
@@ -99,7 +172,7 @@
     const list = $('#exampleList');
     list.innerHTML = meta.examples
       .map(
-        (ex) => `<button class="example-card" data-file="${ex.file}">
+        (ex) => `<button class="example-card" data-file="${escapeHtml(ex.file)}">
           <span class="ex-title">${escapeHtml(ex.title)}</span>
           <span class="ex-desc">${escapeHtml(ex.desc)}</span>
           <span class="ex-meta"><span>${ex.scenes} 个场景</span><span>${escapeHtml(ex.file)}</span></span>
@@ -125,8 +198,6 @@
       }),
     );
   };
-
-  const escapeHtml = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 
   const renderThemeList = () => {
     const {meta} = state;
@@ -175,8 +246,11 @@
   };
 
   const updateExportNote = () => {
-    const pack = state.meta?.packs.find((p) => p.id === state.pack);
-    $('#exportNote').textContent = `1920×1080 · 30fps · H.264 + AAC · 16:9 · 主题：${pack ? pack.label : state.theme}`;
+    if (!state.meta) return;
+    const a = aspectDef();
+    const pack = state.meta.packs.find((p) => p.id === state.pack);
+    const dims = a ? `${a.width}×${a.height} · ${a.fps}fps` : '—';
+    $('#exportNote').textContent = `${dims} · H.264 + AAC · ${state.aspect} ${aspectLabel()} · 主题：${pack ? pack.label : state.theme}`;
   };
 
   /* ------------------------------------------------------------------ 编辑器 */
@@ -236,34 +310,41 @@
       state.script = null;
       state.scenes = [];
       state.sceneId = null;
-      renderSceneTabs();
-      showValidation({
+      state.validation = {
         ok: false,
         errors: [{path: '$', message: `JSON 语法错误：${e.message}`, hint: '检查引号、逗号与括号配对'}],
         warnings: [],
         scenes: [],
         stats: {},
-      });
-      clearStage('脚本 JSON 还无法解析，修好语法后这里会显示预览');
+      };
+      renderSceneTabs();
+      showValidation(state.validation);
+      clearStage('脚本 JSON 还无法解析，场景页签已停用 —— 修好语法后页签会按 scenes 自动生成');
       return;
     }
-    // 先做一次同步校验（走 CLI，约几十毫秒）
     let result;
     try {
-      const res = await api('/api/validate', {method: 'POST', body: JSON.stringify({script: state.script})});
+      const res = await api('/api/validate', {method: 'POST', body: JSON.stringify({script: state.script, aspect: state.aspect})});
       result = await res.json();
     } catch (e) {
-      showValidation({ok: false, errors: [{path: '$', message: e.message}], warnings: [], scenes: [], stats: {}});
+      state.validation = {ok: false, errors: [{path: '$', message: e.message}], warnings: [], scenes: [], stats: {}};
+      state.scenes = [];
+      state.sceneId = null;
+      renderSceneTabs();
+      showValidation(state.validation);
+      clearStage(`校验服务不可用：${e.message}`);
       return;
     }
     state.validation = result;
     showValidation(result);
-    state.scenes = result.scenes || [];
-    if (result.scenes?.length) {
-      if (!state.sceneId || !result.scenes.some((s) => s.id === state.sceneId)) {
-        state.sceneId = result.scenes[0].id;
+    state.scenes = result.ok ? result.scenes || [] : [];
+    if (!result.ok) {
+      state.sceneId = null;
+    } else if (state.scenes.length) {
+      if (!state.sceneId || !state.scenes.some((s) => s.id === state.sceneId)) {
+        state.sceneId = state.scenes[0].id;
       }
-      if (state.pendingScene && result.scenes.some((s) => s.id === state.pendingScene)) {
+      if (state.pendingScene && state.scenes.some((s) => s.id === state.pendingScene)) {
         state.sceneId = state.pendingScene;
       }
       state.pendingScene = null;
@@ -274,9 +355,8 @@
     if (result.ok) {
       requestPreview();
     } else {
-      // 校验没过时不渲染预览，但保留已有画面提示
       const errCount = result.errors?.length ?? 0;
-      $('#stageFrameInfo').textContent = `校验未通过（${errCount} 处），修正后再预览`;
+      clearStage(`脚本校验未通过（${errCount} 处错误），场景页签已停用 —— 修正左侧报错后自动恢复`);
     }
   };
 
@@ -286,16 +366,26 @@
     const stat = $('#scriptStat');
     const scenes = stats.scenes ?? 0;
     const captions = stats.captionUnits ?? 0;
-    stat.textContent = ok ? `${scenes} 个场景 · ${captions} 句字幕 · ${stats.narrationChars ?? 0} 字 · ${stats.slots ?? 0} 个文案槽位` : `${scenes} 个场景 · 待修正`;
+    stat.textContent = ok
+      ? `${scenes} 个场景 · ${captions} 句字幕 · ${stats.narrationChars ?? 0} 字 · ${stats.slots ?? 0} 个文案槽位`
+      : `${scenes} 个场景 · 待修正`;
     const lines = [];
     if (ok) {
-      lines.push(`<div class="v-summary"><span>✓ 规范校验通过</span><span class="pill subtle">theme=${escapeHtml(meta.theme || '-')} · aspect=${escapeHtml(meta.aspect || '-')}</span></div>`);
+      lines.push(
+        `<div class="v-summary"><span>✓ 规范校验通过</span><span class="pill subtle">theme=${escapeHtml(meta.theme || '-')} · aspect=${escapeHtml(meta.aspect || '-')}</span></div>`,
+      );
     } else {
       lines.push(`<div class="v-summary"><span>✗ 发现 ${errors.length} 处需要修正</span></div>`);
     }
     if (errors.length) {
       lines.push('<ul class="v-list">');
-      errors.slice(0, 12).forEach((e) => lines.push(`<li><span class="v-path">${escapeHtml(e.path)}</span>${escapeHtml(e.message)}${e.hint ? `<br><span style="opacity:.75">→ ${escapeHtml(e.hint)}</span>` : ''}</li>`));
+      errors
+        .slice(0, 12)
+        .forEach((e) =>
+          lines.push(
+            `<li><span class="v-path">${escapeHtml(e.path)}</span>${escapeHtml(e.message)}${e.hint ? `<br><span style="opacity:.75">→ ${escapeHtml(e.hint)}</span>` : ''}</li>`,
+          ),
+        );
       if (errors.length > 12) lines.push(`<li>… 还有 ${errors.length - 12} 处错误</li>`);
       lines.push('</ul>');
     }
@@ -309,14 +399,40 @@
     box.innerHTML = lines.join('');
   };
 
+  /* ------------------------------------------------------------------ 场景页签（严格随当前脚本 scenes 动态生成） */
   const renderSceneTabs = () => {
     const tabs = $('#sceneTabs');
+    const count = $('#sceneCount');
+    const valid = Boolean(state.validation?.ok);
+    if (!valid || !state.scenes.length) {
+      const errCount = state.validation?.errors?.length ?? 0;
+      const reason = !state.script ? 'JSON 语法错误' : errCount ? `校验未通过（${errCount} 处错误）` : '没有可显示的场景';
+      tabs.innerHTML = `<div class="scene-tabs-invalid" role="status" aria-live="polite">
+        <span class="sti-mark" aria-hidden="true">!</span>
+        <b>脚本暂不可解析</b>
+        <span class="sti-msg">${escapeHtml(reason)} · 页签已停用，修正后按当前脚本的 scenes 自动生成</span>
+      </div>`;
+      count.textContent = '页签已停用';
+      count.classList.add('warn');
+      updateSceneBar();
+      return;
+    }
+    count.classList.remove('warn');
+    const total = state.scenes.length;
+    count.textContent = `共 ${total} 个场景（来自当前脚本）`;
     tabs.innerHTML = state.scenes
       .map((s, i) => {
+        const tm = sceneMeta(s);
         const active = s.id === state.sceneId;
-        return `<button class="scene-tab ${active ? 'active' : ''}" data-id="${escapeHtml(s.id)}" role="tab" aria-selected="${active}">
-          <span class="st-id">${String(i + 1).padStart(2, '0')}</span>
-          <span class="st-type">${escapeHtml(TYPE_LABEL[s.type] || s.type)}</span>
+        const nav = s.navTitle || s.title || s.id;
+        const unknown = tm.known === false;
+        const tip = `第 ${i + 1} / ${total} 页 · ${tm.label}${unknown ? '（未注册版式）' : ''} · ${tm.desc || ''}`;
+        return `<button class="scene-tab ${active ? 'active' : ''} ${unknown ? 'unknown' : ''}" data-id="${escapeHtml(s.id)}" role="tab" aria-selected="${active}" title="${escapeHtml(tip)}">
+          <span class="st-index">${String(i + 1).padStart(2, '0')}<span class="st-of">/${String(total).padStart(2, '0')}</span></span>
+          <span class="st-body">
+            <span class="st-title">${escapeHtml(nav)}</span>
+            <span class="st-type"><span class="st-glyph" aria-hidden="true">${escapeHtml(tm.glyph || '◇')}</span>${escapeHtml(tm.label || tm.type || s.type)}</span>
+          </span>
         </button>`;
       })
       .join('');
@@ -329,19 +445,42 @@
         requestPreview();
       }),
     );
+    // 场景多时横向滚动：把当前页签滚进可见范围（只滚页签容器，不动整页）
+    const activeBtn = tabs.querySelector('.scene-tab.active');
+    if (activeBtn) {
+      const ar = activeBtn.getBoundingClientRect();
+      const tr = tabs.getBoundingClientRect();
+      if (ar.left < tr.left) tabs.scrollLeft -= tr.left - ar.left + 16;
+      else if (ar.right > tr.right) tabs.scrollLeft += ar.right - tr.right + 16;
+    }
     updateSceneBar();
   };
 
   const updateSceneBar = () => {
     const s = state.scenes.find((x) => x.id === state.sceneId);
+    const tag = $('#sceneTypeTag');
     if (!s) {
-      $('#sceneType').textContent = '未载入脚本';
+      tag.textContent = '—';
+      tag.className = 'scene-type-tag muted';
+      tag.title = '';
+      $('#sceneTitle').textContent = '未载入脚本';
+      $('#scenePage').textContent = '';
       $('#sceneNarration').textContent = '载入脚本后，这里显示当前场景的旁白与字幕切句。';
       $('#captionChips').innerHTML = '';
       return;
     }
-    const rawScene = Array.isArray(state.script?.scenes) ? state.script.scenes.find((x) => x.id === s.id) : null;
-    $('#sceneType').textContent = `${s.id} · ${TYPE_LABEL[s.type] || s.type} · ${s.title || ''}`;
+    const idx = state.scenes.findIndex((x) => x.id === s.id);
+    const total = state.scenes.length;
+    const tm = sceneMeta(s);
+    const unknown = tm.known === false;
+    tag.textContent = `${tm.glyph || '◇'} ${tm.label || tm.type || s.type}${unknown ? '（未注册版式）' : ''}`;
+    tag.className = `scene-type-tag ${unknown ? 'unknown' : ''}`;
+    tag.title = tm.desc || '';
+    $('#sceneTitle').textContent = s.navTitle || s.title || s.id;
+    $('#scenePage').textContent = `第 ${idx + 1} / ${total} 页 · ${s.id}`;
+    const rawScene = Array.isArray(state.script?.scenes)
+      ? state.script.scenes.find((x) => x && typeof x === 'object' && x.id === s.id)
+      : null;
     $('#sceneNarration').textContent = rawScene?.narration || '（无旁白）';
     const chips = (s.captions || []).map((c, i) => `<span class="caption-chip"><i>${String(i + 1).padStart(2, '0')}</i>${escapeHtml(c)}</span>`).join('');
     $('#captionChips').innerHTML = chips;
@@ -369,25 +508,27 @@
     img.hidden = true;
     img.removeAttribute('src');
     $('#stageEmpty').classList.remove('hidden');
-    $('#stageEmpty').querySelector('p').textContent = msg || '在左侧编辑或载入脚本，这里显示当前场景的 16:9 静帧预览';
+    $('#stageEmptyText').textContent =
+      msg || `在左侧编辑或载入脚本，这里显示当前场景的 ${state.aspect} ${aspectLabel()}静帧预览`;
     $('#stageFrameInfo').textContent = '—';
     setStageLoading(false);
   };
 
   const requestPreview = async () => {
     if (!state.script || !state.validation?.ok || !state.sceneId) {
-      if (!state.script) clearStage('脚本 JSON 还无法解析，修好语法后这里会显示预览');
+      if (!state.script) clearStage('脚本 JSON 还无法解析，场景页签已停用 —— 修好语法后页签会按 scenes 自动生成');
       return;
     }
     const seq = ++state.previewSeq;
     const reqTheme = state.theme;
     const reqScene = state.sceneId;
+    const reqAspect = state.aspect;
     state.previewBusy = true;
     setStageLoading(true, '正在渲染静帧预览（首次需打包，约 10~30 秒）');
     try {
       const res = await api('/api/preview', {
         method: 'POST',
-        body: JSON.stringify({script: state.script, theme: reqTheme, sceneId: reqScene}),
+        body: JSON.stringify({script: state.script, theme: reqTheme, sceneId: reqScene, aspect: reqAspect}),
       });
       if (seq !== state.previewSeq) return; // 过期请求丢弃
       const blob = await res.blob();
@@ -402,8 +543,10 @@
       try {
         const meta = JSON.parse(decodeURIComponent(res.headers.get('X-Preview-Meta') || '%7B%7D'));
         if (meta.frame !== undefined) {
-          const secs = (meta.frame / 30).toFixed(1);
-          $('#stageFrameInfo').textContent = `第 ${meta.frame + 1}/${meta.frames} 帧 · 约 ${secs}s · 估算时间轴 · ${meta.theme}`;
+          const fps = meta.fps || aspectDef()?.fps || 30;
+          const secs = (meta.frame / fps).toFixed(1);
+          const dims = meta.width && meta.height ? `${meta.width}×${meta.height} · ` : '';
+          $('#stageFrameInfo').textContent = `第 ${meta.frame + 1}/${meta.frames} 帧 · 约 ${secs}s · ${dims}${meta.aspect || reqAspect} · ${meta.theme}`;
         }
       } catch {
         /* ignore */
@@ -423,7 +566,7 @@
     const topic = $('#aiTopic').value.trim();
     $('#btnSpec').disabled = true;
     try {
-      const res = await api('/api/spec', {method: 'POST', body: JSON.stringify({topic, theme: state.theme})});
+      const res = await api('/api/spec', {method: 'POST', body: JSON.stringify({topic, theme: state.theme, aspect: state.aspect})});
       const j = await res.json();
       $('#specOut').value = j.prompt;
       toast('提示词已生成，复制后发给 AI 即可');
@@ -529,6 +672,7 @@
         method: 'POST',
         body: JSON.stringify({
           script: state.script,
+          aspect: state.aspect,
           theme: state.theme,
           voice: $('#voiceSel').value,
           rate: $('#rateSel').value,
@@ -587,8 +731,16 @@
       $('#serverDot').classList.remove('off');
       $('#serverLabel').textContent = `本地服务 ${state.meta.server.host}:${state.meta.server.port}`;
       renderMeta();
-      // 支持深链：?theme=dark_keynote&example=showcase.json&scene=s2&name=api-intro
+      // 支持深链：?aspect=9:16&theme=dark_keynote&example=quickstart.json&scene=s2&name=my-video
       const q = new URLSearchParams(location.search);
+      const qAspect = q.get('aspect');
+      if (qAspect) {
+        const ad = (state.meta.aspects || []).find((a) => a.key === qAspect);
+        if (ad && ad.enabled) {
+          state.aspect = qAspect;
+          applyAspectUi();
+        }
+      }
       const qTheme = q.get('theme');
       if (qTheme && state.meta.themes.some((t) => t.name === qTheme)) {
         const t = state.meta.themes.find((x) => x.name === qTheme);
@@ -601,8 +753,13 @@
       state.pendingScene = q.get('scene');
       updateExportNote();
       refreshOutputs();
-      // 默认载入四主题验收示例
-      const exFile = state.pendingExample && state.meta.examples.some((e) => e.file === state.pendingExample) ? state.pendingExample : 'showcase.json';
+      // 默认载入内容驱动的默认示例（不是「一页一种凑四页」的验收脚本）
+      const exFile =
+        state.pendingExample && state.meta.examples.some((e) => e.file === state.pendingExample)
+          ? state.pendingExample
+          : state.meta.examples.some((e) => e.file === 'quickstart.json')
+            ? 'quickstart.json'
+            : state.meta.examples[0]?.file || 'showcase.json';
       const ex = await fetch(`/api/example?file=${encodeURIComponent(exFile)}`).then((r) => r.json());
       state.exampleFile = exFile;
       setEditorText(ex.text);

@@ -22,6 +22,7 @@ export const SectionTitleScene: React.FC<{scene: SectionTitleData & TimelineMeta
   const S = A.sectionTitle;
   const contentW = A.width - A.safe.left - A.safe.right;
   const contentH = A.height - A.safe.top - A.safe.bottom;
+  const isPortrait = A.height > A.width;
 
   // 1. 标题字号自适应 + 最多两行
   const units = textUnits(scene.title, true);
@@ -75,7 +76,8 @@ export const SectionTitleScene: React.FC<{scene: SectionTitleData & TimelineMeta
   const subUnits = textUnits(scene.subtitle, false);
   const subChars = Array.from(scene.subtitle).length;
   const subChrome = S.subtitle.padX * 2 + S.subtitle.marker * 2 + 18 * 2;
-  const subMaxBarW = contentW - 80 - 320; // 左侧装饰余量 + 右侧吉祥物安全区
+  // 左侧装饰余量 + 右侧吉祥物安全区（竖屏吉祥物更小、副标题可用宽更紧）
+  const subMaxBarW = contentW - (isPortrait ? 48 : 80) - (isPortrait ? 210 : 320);
   let subFontSize = S.subtitle.fontSize;
   while (
     subFontSize > 20 &&

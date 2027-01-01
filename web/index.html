@@ -25,16 +25,16 @@
       </div>
       <div class="brand-text">
         <div class="brand-title">PIXEL NOTES <span class="brand-strong">STUDIO</span></div>
-        <div class="brand-sub">讲解视频工作台 · 一套脚本四套主题 · v<span id="verLabel">2.0.0</span></div>
+        <div class="brand-sub">讲解视频工作台 · 一份脚本四套主题 · v<span id="verLabel">2.1.0</span></div>
       </div>
     </div>
 
-    <div class="aspect-switch" role="tablist" aria-label="画幅">
+    <div class="aspect-switch" id="aspectSwitch" role="tablist" aria-label="画幅">
       <button class="aspect-btn active" data-aspect="16:9" role="tab" aria-selected="true">
-        <b>16:9</b><span>横屏 · 当前版本</span>
+        <b>16:9</b><span>横屏</span>
       </button>
-      <button class="aspect-btn disabled" data-aspect="9:16" role="tab" aria-selected="false" disabled title="竖屏 9:16 将在后续版本加入">
-        <b>9:16</b><span>竖屏 · 后续版本</span>
+      <button class="aspect-btn disabled" data-aspect="9:16" role="tab" aria-selected="false" disabled>
+        <b>9:16</b><span>竖屏</span>
       </button>
     </div>
 
@@ -89,8 +89,11 @@
     <!-- ============ 中：预览舞台 ============ -->
     <section class="stage-col">
       <div class="stage-toolbar">
-        <div class="scene-tabs" id="sceneTabs" role="tablist" aria-label="场景"></div>
-        <span class="pill" id="aspectPill">1920×1080 · 30fps</span>
+        <div class="scene-tabs" id="sceneTabs" role="tablist" aria-label="场景页签（来自当前脚本 scenes）"></div>
+        <div class="stage-toolbar-right">
+          <span class="scene-count" id="sceneCount">共 0 个场景</span>
+          <span class="pill" id="aspectPill">1920×1080 · 30fps · 16:9</span>
+        </div>
       </div>
 
       <div class="stage-shell">
@@ -98,7 +101,7 @@
           <img id="previewImg" alt="当前场景静帧预览" hidden />
           <div class="stage-empty" id="stageEmpty">
             <div class="empty-mark">▶</div>
-            <p>在左侧编辑或载入脚本，这里显示当前场景的 16:9 静帧预览</p>
+            <p id="stageEmptyText">在左侧编辑或载入脚本，这里显示当前场景的 16:9 静帧预览</p>
           </div>
           <div class="stage-loading hidden" id="stageLoading">
             <div class="loader"><span></span><span></span><span></span></div>
@@ -106,14 +109,18 @@
           </div>
         </div>
         <div class="stage-foot">
-          <span class="stage-cap">静帧预览 · 按估算时间轴取帧，不含音轨</span>
+          <span class="stage-cap" id="stageCap">静帧预览 · 按估算时间轴取帧，不含音轨</span>
           <span class="stage-cap dim" id="stageFrameInfo">—</span>
         </div>
       </div>
 
       <div class="scene-bar">
         <div class="scene-meta">
-          <div class="scene-type" id="sceneType">未载入脚本</div>
+          <div class="scene-head">
+            <span class="scene-type-tag" id="sceneTypeTag">—</span>
+            <span class="scene-title" id="sceneTitle">未载入脚本</span>
+            <span class="scene-page" id="scenePage"></span>
+          </div>
           <div class="scene-narration" id="sceneNarration">载入脚本后，这里显示当前场景的旁白与字幕切句。</div>
         </div>
         <div class="caption-chips" id="captionChips"></div>

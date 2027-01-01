@@ -25,7 +25,7 @@ const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const require = createRequire(import.meta.url);
 
-const PIPELINE_VERSION = 5;
+const PIPELINE_VERSION = 6;
 const DEFAULTS = {voice: 'zh-CN-YunxiNeural', rate: '+0%', lead: 0.25, gap: 0.16, tail: 0.55, crf: 16};
 
 /* ------------------------------------------------------------------ 工具函数 */
@@ -420,7 +420,8 @@ const main = async () => {
   const aspect = aspects[aspectKey];
   if (!aspect) throw new Error(`未知 aspect "${aspectKey}"（可选：${Object.keys(aspects).join(' / ')}）`);
   if (!aspect.enabled) {
-    throw new Error(`aspect "${aspectKey}" 为 v2 预留预设（config/aspects.json 中 enabled=false），v1 仅导出 16:9（1920x1080）。场景组件已按配置解耦，开启配置即可扩展。`);
+    const openKeys = Object.keys(aspects).filter((k) => aspects[k].enabled);
+    throw new Error(`画幅 "${aspectKey}" 尚未开放（config/aspects.json 中 enabled=false）。当前可用画幅：${openKeys.join(' / ')}。`);
   }
   const voice = args.voice || rawScript.voice || DEFAULTS.voice;
   const rate = args.rate || rawScript.rate || DEFAULTS.rate;

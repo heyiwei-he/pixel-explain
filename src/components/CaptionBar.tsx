@@ -29,8 +29,23 @@ export const CaptionBar: React.FC<{frame: number}> = ({frame}) => {
   const pack = theme.pack ?? 'pixel';
   const current = findSentence(frame, prop.fps, prop.scene.sentences);
 
-  const fontSize = pack === 'dark-keynote' ? 40 : pack === 'whiteboard' ? 44 : pack === 'ascii-crt' ? 44 : C.fontSize;
-  const capacity = Math.max(16, Math.floor(C.maxWidth / fontSize) - 2);
+  // 竖屏宽度收窄，暗色/白板/ASCII 字幕字号按 0.9 收敛；pixel 字号由 aspects 配置给出
+  const isPortrait = prop.height > prop.width;
+  const baseFontSize = pack === 'dark-keynote' ? 40 : pack === 'whiteboard' ? 44 : pack === 'ascii-crt' ? 44 : C.fontSize;
+  const fontSize = isPortrait && pack !== 'pixel' ? Math.round(baseFontSize * 0.9) : baseFontSize;
+  // 容量按“文本可用宽”估算：扣除各主题实际的左右内边距、首行标记/[LOG] 徽标与箭头占位，再留 1 字符余量。
+  // 否则 flex 文本项的 min-content 会把字幕条撑出屏幕（竖屏宽度尤其紧）。
+  const chromePx = pack === 'ascii-crt'
+    ? (fontSize - 6) * 0.52 * 5 + 20 + fontSize * 0.6 + 14 * 2 // [LOG] 徽标 + › + 两个 14 gap
+    : pack === 'dark-keynote'
+      ? 30 * 2 + 10 + 14 // 圆点 + gap
+      : pack === 'whiteboard'
+        ? 30 * 2 + 46 + 18 // 手绘短横 + gap
+        : C.padX * 2 + 12 + 22; // 像素方块 + gap
+  const borderPx = pack === 'ascii-crt' ? 0 : pack === 'dark-keynote' ? 1 : pack === 'whiteboard' ? 2 : C.border;
+  const textAvailW = C.maxWidth - chromePx - borderPx * 2;
+  // 竖屏额外留 1 字符余量（像素字体标点/字宽估算偏紧）；横屏保持 v2 的 floor 结果
+  const capacity = Math.max(12, Math.floor(textAvailW / fontSize) - (isPortrait ? 1 : 0));
 
   const fullLines = useMemo(() => {
     if (!current) {
@@ -92,6 +107,8 @@ export const CaptionBar: React.FC<{frame: number}> = ({frame}) => {
           />
           <div
             style={{
+              flex: 1,
+              minWidth: 0,
               fontFamily: theme.fonts.cjk,
               fontWeight: 500,
               fontSize,
@@ -154,6 +171,8 @@ export const CaptionBar: React.FC<{frame: number}> = ({frame}) => {
           />
           <div
             style={{
+              flex: 1,
+              minWidth: 0,
               fontFamily: theme.fonts.cjk,
               fontSize,
               lineHeight: 1.3,
@@ -297,6 +316,8 @@ export const CaptionBar: React.FC<{frame: number}> = ({frame}) => {
         <span style={{display: 'inline-block', width: 12, height: 12, backgroundColor: c.accent, flexShrink: 0}} />
         <div
           style={{
+            flex: 1,
+            minWidth: 0,
             fontFamily: theme.fonts.cjk,
             fontSize: C.fontSize,
             lineHeight: C.lineHeight,

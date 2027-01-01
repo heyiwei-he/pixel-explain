@@ -295,15 +295,15 @@
     }
   },
   "9:16": {
-    "_comment": "v1 仅预留配置（enabled=false），场景组件所有尺寸均从本表读取，v2 开启即可产出竖屏。",
-    "enabled": false,
+    "_comment": "竖屏 1080×1920@30fps（v2 正式开放）：compare_cards 上下堆叠、metaphor_ui 上下排布、summary 面板与吉祥物上下排布；safe.bottom=300 按两行字幕条（bottom 96 + 约 167px 高）预留，数值经 theme-check 竖屏静帧逐主题目检调整。",
+    "enabled": true,
     "width": 1080,
     "height": 1920,
     "fps": 30,
     "minSceneSeconds": 3.6,
     "safe": {
       "top": 168,
-      "bottom": 500,
+      "bottom": 300,
       "left": 56,
       "right": 56
     },
@@ -404,29 +404,29 @@
     },
     "compareCards": {
       "direction": "column",
-      "gap": 40,
+      "gap": 36,
       "cardWidth": 944,
-      "cardHeight": 620,
+      "cardHeight": 648,
       "border": 6,
       "shadow": 12,
       "header": {
-        "height": 136,
+        "height": 132,
         "padX": 28,
-        "titleSize": 48,
+        "titleSize": 46,
         "titleMin": 24,
-        "subSize": 36,
+        "subSize": 34,
         "subMin": 24,
         "titleGap": 8,
-        "iconBox": 88,
+        "iconBox": 84,
         "iconBorder": 4,
         "iconShadow": 5,
         "iconScale": 2,
         "iconGap": 20
       },
       "stage": {
-        "width": 640,
-        "height": 250,
-        "marginTop": 18,
+        "width": 700,
+        "height": 272,
+        "marginTop": 20,
         "border": 4,
         "shadow": 8,
         "dotSize": 3,
@@ -455,10 +455,10 @@
     },
     "metaphorUi": {
       "direction": "column",
-      "gap": 40,
+      "gap": 36,
       "leftWidth": 968,
       "rightWidth": 968,
-      "panelHeight": 540,
+      "panelHeight": 660,
       "border": 6,
       "shadow": 12,
       "panelPad": 22,
@@ -469,53 +469,53 @@
         "dotStep": 24,
         "spriteMaxScale": 8,
         "label": {
-          "height": 84,
-          "marginTop": 18,
-          "fontSize": 48,
-          "marker": 20,
-          "gap": 18,
+          "height": 80,
+          "marginTop": 16,
+          "fontSize": 44,
+          "marker": 18,
+          "gap": 16,
           "shadow": 6
         }
       },
       "right": {
         "titleBar": {
-          "height": 84,
+          "height": 80,
           "padX": 26,
-          "leftSize": 32,
-          "rightSize": 36,
-          "dot": 16,
+          "leftSize": 30,
+          "rightSize": 34,
+          "dot": 15,
           "dotGap": 8,
           "gap": 18
         },
         "body": {
           "padX": 30,
-          "padTop": 22,
-          "padBottom": 22,
-          "gap": 20
+          "padTop": 20,
+          "padBottom": 20,
+          "gap": 16
         },
         "item": {
-          "iconBox": 128,
+          "iconBox": 116,
           "iconBorder": 4,
           "iconShadow": 6,
           "iconScale": 3,
-          "gap": 24,
-          "titleSize": 60,
+          "gap": 22,
+          "titleSize": 54,
           "maxChars": 12
         },
         "chips": {
-          "fontSize": 36,
-          "padX": 22,
-          "padY": 14,
+          "fontSize": 34,
+          "padX": 20,
+          "padY": 12,
           "border": 4,
           "shadow": 5,
-          "gap": 16,
+          "gap": 14,
           "maxCount": 4,
           "cycleFrames": 54
         },
         "cta": {
-          "fontSize": 48,
-          "padX": 44,
-          "padY": 18,
+          "fontSize": 44,
+          "padX": 40,
+          "padY": 16,
           "border": 5,
           "shadow": 8,
           "gap": 18,
@@ -524,21 +524,21 @@
           "cursorBlink": 12
         },
         "footer": {
-          "fontSize": 30,
+          "fontSize": 28,
           "fontSteps": [
-            36,
-            30,
-            24
+            34,
+            28,
+            22
           ],
           "padX": 14,
-          "padY": 14,
+          "padY": 12,
           "border": 4,
           "tagBorder": 3,
           "tagShadow": 4,
           "tagPadX": 14,
           "tagPadY": 8,
           "gap": 12,
-          "vsSize": 24,
+          "vsSize": 22,
           "maxTags": 2,
           "maxChars": 12
         }
@@ -555,9 +555,9 @@
     },
     "summary": {
       "direction": "column",
-      "gap": 40,
+      "gap": 36,
       "panelWidth": 968,
-      "panelHeight": 900,
+      "panelHeight": 1000,
       "border": 6,
       "shadow": 12,
       "panelPad": 32,
@@ -570,13 +570,13 @@
         "minCount": 2,
         "maxCount": 4,
         "gap": 12,
-        "rowHeight": 76,
-        "badgeSize": 60,
+        "rowHeight": 74,
+        "badgeSize": 58,
         "badgeBorder": 4,
         "badgeShadow": 4,
         "badgeFont": 28,
-        "fontSize": 40,
-        "fontMin": 28,
+        "fontSize": 38,
+        "fontMin": 26,
         "padX": 20,
         "border": 4,
         "shadow": 6,
@@ -585,8 +585,8 @@
         "enterStagger": 8,
         "stepFrames": 2
       },
-      "closing": {"height": 112, "marginTop": 20, "fontSize": 40, "padX": 28, "border": 5, "shadow": 6, "marker": 20, "markerGap": 16},
-      "mascot": {"columnWidth": 968, "maxScale": 6, "bottom": 0, "right": 0},
+      "closing": {"height": 104, "marginTop": 20, "fontSize": 38, "padX": 28, "border": 5, "shadow": 6, "marker": 20, "markerGap": 16},
+      "mascot": {"columnWidth": 968, "maxScale": 5, "bottom": 0, "right": 0},
       "enter": {"panelDelay": 4, "titleDelay": 8, "pointsDelay": 18, "closingDelay": 46, "mascotDelay": 20, "stepFrames": 2}
     }
   }

@@ -1,6 +1,40 @@
 # 更新日志（CHANGELOG）
 
-本项目遵循语义化版本；当前为 v2.0.0（多风格主题包 + 网页工作台第一版）。
+本项目遵循语义化版本；当前为 v2.1.0（内容驱动网页页签 + 9:16 竖屏开放 + 开源 TTS 调研）。
+
+## [2.1.0] - 2027-01-01
+
+在 v2.0.0（多主题 + 网页工作台第一版 + 16:9）基础上：网页预览页签改为「内容驱动」；正式开放 9:16 竖屏（四主题 × 四版式）；追加开源 TTS 语音合成调研（只出报告与试听样音，不改现有配音管线）。
+
+### 新增（Added）
+
+- **9:16 竖屏正式开放（1080×1920@30fps）**
+  - `config/aspects.json` 的 `9:16.enabled` 改为 `true`，并按实测重调安全区（bottom 300）/网格/顶栏/字幕条（`softChars=16`、`maxLines=2`）/四版式数值：`compare_cards` 上下堆叠、`metaphor_ui` 左右面板上下排布、`summary` 面板与吉祥物上下排布。
+  - 像素皮肤（`SectionTitleScene` / `SummaryScene` 标题宽度扣标题条、`GridBackground` 竖屏 ghost 坐标、`TopBar` 分隔线按宽度、`CaptionBar` 容量按真实可用宽计算并补 `min-width:0`）与三套新主题皮肤（`ThemedScenes.tsx` 六个 flex 容器按 `aspects.direction` 分支，不再写死 `row`）全部适配竖屏；16:9 行为保持等价。
+  - `scripts/render.mjs` 未开放画幅守卫改为通用文案；`PIPELINE_VERSION` 5→6。`scripts/theme-check.mjs` 新增 `--aspect`（默认仍 16:9）。
+  - 新增 `examples/portrait.json`（同 showcase 四场景，`aspect:"9:16"`）；`examples/theme-stress.json` 切到 9:16 作竖屏压测。
+  - 验收产物：`out/portrait/showcase-{pixel_grid_orange,dark_keynote,whiteboard,ascii_crt}.mp4`（四者均 41.80s / 1254 帧 / 1080×1920 h264 yuv420p 30fps + aac 48k 2ch）、`out/portrait/stills|stills-mint|stress|sync|video-frames`、`docs/screenshots/09~12_portrait_*.png`、`docs/style-tests/PORTRAIT-REPORT.md`、`docs/style-tests/ffprobe-portrait.txt`。
+- **网页预览导航「内容驱动」改造**
+  - 新增 `config/scene-types.json` 版式注册表（type / 中文名 / 小图标 / 说明 / 页签标题规则），作为 CLI、`spec --prompt` 与网页 `/api/meta` 的版式元数据唯一来源；网页端删除硬编码 `TYPE_LABEL`，未知版式走通用兜底（`known:false`、label=type、`◇`）。
+  - 新增 `scripts/lib/scene-registry.mjs`：`resolveNavTitle` / `decorateScenes`；`/api/validate` 返回 `navTitle`（来源：`nav_title` → 各版式内容标题如 `title`、`A vs B`、`left.label` → 旁白首句截断 → type 名）、`navTitleSource`、`typeMeta`、`index/total`。
+  - 场景页签严格随当前脚本 `scenes` 动态生成：数量 = `scenes.length`、顺序 = 脚本顺序，可重复/可缺省，不凑四页；场景多时横向滚动；计数显示「共 N 个场景（来自当前脚本）」；JSON 语法错或校验失败时页签区显示「脚本暂不可解析」并停用，不显示默认页签。
+  - 脚本协议新增可选 `nav_title`（≤16 字，超长报错，`limits.nav_title=16`、`examples/schema.json` 同步）；AI 规范与 `spec --prompt` 改为「按内容选版式、宁缺毋滥、可重复可缺省、不必四类齐全」；默认示例改为内容驱动的 `examples/quickstart.json`（5 场景、无 summary），`showcase.json` 标注为风格验收用。
+  - 新增 `scripts/test-scene-nav.mjs`（11 项）；`npm test` 改为同时运行 `test-cli.mjs` 与 `test-scene-nav.mjs`。
+- **网页工作台 9:16 画幅切换**
+  - 顶栏 `16:9 横屏` / `9:16 竖屏` 均启用（按 `/api/meta` 动态启用）；切换后舞台竖框、静帧预览、规格 pill（`1080×1920 · 30fps · 9:16`）、字幕切句、导出说明与深链 `?aspect=9:16` 全部联动。
+  - `/api/validate`、`/api/preview`、`/api/spec`、`/api/export` 支持 `aspect`（校验/预览为运行时覆盖不改用户脚本）；9:16 导出文件名与脚本名加 `--9x16` 后缀，与 16:9 隔离。
+  - 重截横屏工作台截图 `docs/screenshots/web-studio-*.png`，新增竖屏工作台截图 `docs/screenshots/web-studio-portrait-{pixel,dark-keynote}.png`。
+- **开源 TTS 语音合成调研（只调研，不改语音库/配音管线）**
+  - 新增 `docs/voice-research/REPORT.md` 与 `docs/voice-research/samples/` 同一段中文短句的试听样音（含 edge-tts 云希基线对照）；许可证、中文效果、本地部署难度、接入现有 edge-tts 链路的成本与推荐排序见报告。等试听确认后再决定是否接入。
+- **文档与发行校验**
+  - `README.md`、`使用指南.md` 更新至 v2.1；`scripts/release-check.mjs` 增加版式注册表、内容驱动页签、双画幅、竖屏静帧/成片/报告与文档关键词检查（成片规格检查扩为 7 个 16:9 + 4 个 9:16）；`scripts/pack-release.py` 发行清单同步至 `release/pixel-explain-v2.1.0.zip`。
+
+### 已知偏差 / 边界（Known limitations）
+
+- 竖屏 `softChars=16` 使同一份 `portrait.json` 分句更细、成片 41.80s（横屏 37.33s）；s3「点单窗口」被既有分句逻辑拆出单字「口」（四主题一致、非本轮引入）。
+- 竖屏压测文案到最小字号、ASCII 极端混排 ±1~2 字符估算误差（外层 `overflow:hidden` 兜底，实测无可见裁切）；短文案下竖向留白偏多（可读优先取舍）；`pixel_grid_mint` 竖屏只补 4 张静帧，未单独出 MP4。
+- 网页工作台仍只内置 4 种版式与 4 套主题包；新增版式需同时在 `config/scene-types.json` 与 `src/` 登记实现。
+- 开源 TTS 调研仅为建议与样音，现有配音仍为 edge-tts 在线服务，本轮未接入任何本地 TTS 引擎。
 
 ## [2.0.0] - 2027-01-01
 

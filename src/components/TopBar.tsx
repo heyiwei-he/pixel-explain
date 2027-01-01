@@ -23,7 +23,7 @@ const fitSectionFont = (text: string, base: number, availWidth: number, letterSp
  * - ascii-crt：反显标签 + 等宽字标 + 字符分隔线
  */
 export const TopBar: React.FC<{frame: number; section: string}> = ({frame, section}) => {
-  const {theme, cfg} = usePixel();
+  const {theme, cfg, prop} = usePixel();
   const c = theme.colors;
   const B = cfg.topBar;
   const pack = theme.pack ?? 'pixel';
@@ -166,7 +166,8 @@ export const TopBar: React.FC<{frame: number; section: string}> = ({frame, secti
   /* ---------------- ascii_crt ---------------- */
   if (pack === 'ascii-crt') {
     const sectionFs = fitSectionFont(section, 26, B.sectionMaxWidth, 0, 15);
-    const ruleCols = Math.floor((B.padLeft * 0 + 1920 - B.padLeft * 2) / (26 * 0.5));
+    // 分隔线列数按实际画幅宽度估算（VT323 等宽字宽约 0.5em），16:9 与旧公式一致
+    const ruleCols = Math.floor((prop.width - B.padLeft * 2) / (26 * 0.5));
     return (
       <div
         style={{

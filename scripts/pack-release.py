@@ -4,8 +4,8 @@
 生成可直接分发的发行压缩包：release/pixel-explain-v<version>.zip
 仅使用 Python 标准库；运行：python scripts/pack-release.py（或 npm run pack:release）
 
-打包内容：源码、配置、素材、字体与 OFL 许可、示例、文档、截图、成片（out/*.mp4 与 out/themes/showcase-*.mp4）、脚本、网页工作台 web/。
-排除内容：node_modules/、build/、release/、.git/、public/generated/、public/assets/（均可再生），以及网页工作台本地冒烟导出 out/web-* 与 out/*--*.mp4。
+打包内容：源码、配置、素材、字体与 OFL 许可、示例、文档、截图、成片（out/*.mp4、out/themes/showcase-*.mp4 与 out/portrait/showcase-*.mp4）、脚本、网页工作台 web/。
+排除内容：node_modules/、build/、release/、.git/、public/generated/、public/assets/（均可再生），以及网页工作台本地冒烟导出 out/web-* 与 out/*--*.mp4（含 9:16 的 out/*--*--9x16.mp4）。
 """
 import json
 import os
@@ -37,6 +37,9 @@ REQUIRED = [
     "scripts/theme-check.mjs",
     "scripts/web.mjs",
     "scripts/lib/preview-core.mjs",
+    "scripts/lib/scene-registry.mjs",
+    "scripts/test-cli.mjs",
+    "scripts/test-scene-nav.mjs",
     "scripts/release-check.mjs",
     "scripts/pack-release.py",
     "web/index.html",
@@ -46,8 +49,11 @@ REQUIRED = [
     "config/theme-packs.json",
     "config/aspects.json",
     "config/limits.json",
+    "config/scene-types.json",
     "examples/example.json",
     "examples/minimal.json",
+    "examples/quickstart.json",
+    "examples/portrait.json",
     "examples/showcase.json",
     "examples/theme-stress.json",
     "examples/schema.json",
@@ -68,8 +74,16 @@ REQUIRED = [
     "docs/screenshots/web-studio-dark-keynote.png",
     "docs/screenshots/web-studio-whiteboard.png",
     "docs/screenshots/web-studio-ascii-crt.png",
+    "docs/screenshots/web-studio-portrait-pixel.png",
+    "docs/screenshots/web-studio-portrait-dark-keynote.png",
+    "docs/screenshots/09_portrait_pixel_grid_orange.png",
+    "docs/screenshots/10_portrait_dark_keynote.png",
+    "docs/screenshots/11_portrait_whiteboard.png",
+    "docs/screenshots/12_portrait_ascii_crt.png",
     "docs/style-tests/REPORT.md",
     "docs/style-tests/ffprobe.txt",
+    "docs/style-tests/PORTRAIT-REPORT.md",
+    "docs/style-tests/ffprobe-portrait.txt",
     "out/example.mp4",
     "out/minimal.mp4",
     "out/minimal-mint.mp4",
@@ -77,11 +91,15 @@ REQUIRED = [
     "out/themes/showcase-dark_keynote.mp4",
     "out/themes/showcase-whiteboard.mp4",
     "out/themes/showcase-ascii_crt.mp4",
+    "out/portrait/showcase-pixel_grid_orange.mp4",
+    "out/portrait/showcase-dark_keynote.mp4",
+    "out/portrait/showcase-whiteboard.mp4",
+    "out/portrait/showcase-ascii_crt.mp4",
 ]
 
 
 def is_local_export(rel: Path) -> bool:
-    """网页工作台本地冒烟导出（out/web-* 或 out/<名称>--<主题>.mp4）不进发行包。"""
+    """网页工作台本地冒烟导出（out/web-*、out/<名称>--<主题>*.mp4）不进发行包。"""
     if len(rel.parts) != 2 or rel.parts[0] != "out":
         return False
     name = rel.parts[1]

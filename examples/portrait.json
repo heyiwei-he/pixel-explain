@@ -1,0 +1,70 @@
+{
+  "aspect": "9:16",
+  "theme": "pixel_grid_orange",
+  "voice": "zh-CN-YunxiNeural",
+  "rate": "+0%",
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "section_title",
+      "section": "01 / 开场",
+      "title": "API 到底是什么?",
+      "subtitle": "一分钟看懂接口",
+      "mascot": "cat_laptop",
+      "narration": "API 到底是什么？一句话，它是程序之间递话的窗口。"
+    },
+    {
+      "id": "s2",
+      "type": "compare_cards",
+      "section": "02 / 对比",
+      "cards": [
+        {
+          "title": "自己造轮子",
+          "sub": "从零写全套逻辑",
+          "icon": "toolbox",
+          "tint": "amber",
+          "caption_title": "什么都自己写",
+          "caption_desc": "耗时、容易出错、还要长期维护"
+        },
+        {
+          "title": "调用 API",
+          "sub": "拿来即用的接口",
+          "icon": "cloud_plug",
+          "tint": "mint",
+          "caption_title": "直接拿来用",
+          "caption_desc": "按约定发请求，拿到结果就能用"
+        }
+      ],
+      "narration": "想查天气，自己建气象站太费劲了。更省事的办法，是直接调用现成的 API。"
+    },
+    {
+      "id": "s3",
+      "type": "metaphor_ui",
+      "section": "03 / 比喻",
+      "left": {
+        "label": "比喻 · 餐厅点餐",
+        "scene_asset": "ramen_shop_cat"
+      },
+      "right": {
+        "header_left": "API",
+        "header_right": "点单窗口",
+        "item_asset": "ramen_bowl",
+        "item_title": "鱼丸面",
+        "options": ["多葱", "硬面", "加蛋 +1"],
+        "cta": "提交订单",
+        "footer_tags": ["菜单=接口文档", "点单=发请求"]
+      },
+      "narration": "可以把 API 想成餐厅的点单窗口。菜单写清楚能点什么，你照着点，后厨做好递出来。"
+    },
+    {
+      "id": "s4",
+      "type": "summary",
+      "section": "04 / 总结",
+      "title": "记住这三件事",
+      "points": ["API 是程序之间的窗口", "照着文档点单，别猜参数", "拿到结果就用，不用管后厨"],
+      "closing": "会调用，也要会看文档",
+      "mascot": "cat_wave",
+      "narration": "记住三点：它是窗口，点单要看文档，拿到结果就直接用。下次见到 API，别慌。"
+    }
+  ]
+}

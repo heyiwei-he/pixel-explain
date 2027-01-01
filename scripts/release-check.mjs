@@ -4,11 +4,11 @@
  * =====================================================================
  * 在「整合完成 / 准备发版」时跑一遍，覆盖：
  *   1. 元数据    版本号、license、engines、bin、npm scripts、CHANGELOG/LICENSE 与 CLI 输出一致
- *   2. 交付文件  源码 / 配置 / 素材 / 字体 / 示例 / 文档 / 网页工作台 / 主题测试证据 / 成片是否齐全且非空
- *   3. 配置一致  manifest、主题包注册表（ready/planned 与 themes.json 对齐）、画幅开关、lockfile 同步
- *   4. 示例脚本  example / minimal / showcase / theme-stress 用规范 CLI 严格校验通过
+ *   2. 交付文件  源码 / 配置 / 素材 / 字体 / 示例 / 文档 / 网页工作台 / 主题与竖屏测试证据 / 成片是否齐全且非空
+ *   3. 配置一致  manifest、主题包注册表（ready/planned 与 themes.json 对齐）、版式注册表 scene-types.json、画幅开关（16:9 与 9:16 均已启用）、lockfile 同步
+ *   4. 示例脚本  example / minimal / quickstart / showcase / theme-stress / portrait 用规范 CLI 严格校验通过
  *   5. 文档健康  README / 使用指南 / CHANGELOG / THIRD_PARTY_NOTICES 内所有相对链接与图片可解析
- *   6. 成片规格  用 Remotion 自带 ffprobe 检查 out/*.mp4 与 out/themes/*.mp4：h264 / yuv420p / 1920x1080@30fps / aac 48kHz 2ch / 音画等长
+ *   6. 成片规格  用 Remotion 自带 ffprobe 检查 7 个 16:9 成片（1920×1080）与 4 个 9:16 竖屏成片（1080×1920）：h264 / yuv420p / 30fps / aac 48kHz 2ch / 音画等长
  *
  * 只读检查，不修改任何文件；发现失败项以退出码 1 结束。
  */
@@ -105,9 +105,11 @@ const requiredFiles = [
   'config/theme-packs.json',
   'config/aspects.json',
   'config/limits.json',
+  'config/scene-types.json',
   'assets/manifest.json',
   'examples/example.json',
   'examples/minimal.json',
+  'examples/quickstart.json',
   'examples/showcase.json',
   'examples/theme-stress.json',
   'examples/schema.json',
@@ -115,11 +117,13 @@ const requiredFiles = [
   'scripts/render.mjs',
   'scripts/web.mjs',
   'scripts/lib/preview-core.mjs',
+  'scripts/lib/scene-registry.mjs',
   'scripts/theme-check.mjs',
   'scripts/tts.py',
   'scripts/mux_audio.py',
   'scripts/gen_assets.py',
   'scripts/test-cli.mjs',
+  'scripts/test-scene-nav.mjs',
   'scripts/release-check.mjs',
   'scripts/pack-release.py',
   'web/index.html',
@@ -152,8 +156,16 @@ const requiredFiles = [
   'docs/screenshots/web-studio-dark-keynote.png',
   'docs/screenshots/web-studio-whiteboard.png',
   'docs/screenshots/web-studio-ascii-crt.png',
+  'docs/screenshots/web-studio-portrait-pixel.png',
+  'docs/screenshots/web-studio-portrait-dark-keynote.png',
   'docs/style-tests/REPORT.md',
   'docs/style-tests/ffprobe.txt',
+  'docs/style-tests/PORTRAIT-REPORT.md',
+  'docs/style-tests/ffprobe-portrait.txt',
+  'docs/screenshots/09_portrait_pixel_grid_orange.png',
+  'docs/screenshots/10_portrait_dark_keynote.png',
+  'docs/screenshots/11_portrait_whiteboard.png',
+  'docs/screenshots/12_portrait_ascii_crt.png',
   'out/example.mp4',
   'out/minimal.mp4',
   'out/minimal-mint.mp4',
@@ -161,6 +173,10 @@ const requiredFiles = [
   'out/themes/showcase-dark_keynote.mp4',
   'out/themes/showcase-whiteboard.mp4',
   'out/themes/showcase-ascii_crt.mp4',
+  'out/portrait/showcase-pixel_grid_orange.mp4',
+  'out/portrait/showcase-dark_keynote.mp4',
+  'out/portrait/showcase-whiteboard.mp4',
+  'out/portrait/showcase-ascii_crt.mp4',
 ];
 const missingFiles = requiredFiles.filter((f) => !isFileNonEmpty(path.join(ROOT, f)));
 expect(missingFiles.length === 0, G.FILES, `${requiredFiles.length} 个关键交付文件齐全且非空`, '', `缺失或为空：${missingFiles.join('、')}`);
@@ -168,7 +184,7 @@ expect(missingFiles.length === 0, G.FILES, `${requiredFiles.length} 个关键交
 const screenshotFiles = fs.existsSync(path.join(ROOT, 'docs/screenshots'))
   ? fs.readdirSync(path.join(ROOT, 'docs/screenshots')).filter((f) => f.endsWith('.png'))
   : [];
-expect(screenshotFiles.length >= 12, G.FILES, '预览截图 ≥ 12 张（v1 4 张 + 新主题与 summary 4 张 + 工作台 4 张）', `${screenshotFiles.length} 张`, `仅 ${screenshotFiles.length} 张`);
+expect(screenshotFiles.length >= 18, G.FILES, '预览截图 ≥ 18 张（v1 4 张 + 主题与 summary 4 张 + 竖屏 4 张 + 工作台横竖屏 6 张）', `${screenshotFiles.length} 张`, `仅 ${screenshotFiles.length} 张`);
 for (const f of screenshotFiles) {
   const size = fs.statSync(path.join(ROOT, 'docs/screenshots', f)).size;
   expect(size > 50 * 1024, G.FILES, `截图 ${f} 清晰可用`, `${(size / 1024).toFixed(0)} KB`, `文件过小（${size} 字节）`);
@@ -180,6 +196,7 @@ let aspects = {};
 let limits = {};
 let manifest = {};
 let themePacks = {};
+let sceneRegistry = {types: []};
 let schema = null;
 try {
   themes = readJson(path.join(ROOT, 'config/themes.json'));
@@ -187,16 +204,35 @@ try {
   limits = readJson(path.join(ROOT, 'config/limits.json'));
   manifest = readJson(path.join(ROOT, 'assets/manifest.json'));
   themePacks = readJson(path.join(ROOT, 'config/theme-packs.json'));
+  sceneRegistry = readJson(path.join(ROOT, 'config/scene-types.json'));
   schema = readJson(path.join(ROOT, 'examples/schema.json'));
-  pass(G.CONSIST, '配置与 Schema 均可解析', 'themes / theme-packs / aspects / limits / manifest / schema');
+  pass(G.CONSIST, '配置与 Schema 均可解析', 'themes / theme-packs / aspects / limits / scene-types / manifest / schema');
 } catch (e) {
   fail(G.CONSIST, '配置与 Schema 均可解析', String(e?.message ?? e));
 }
 
 expect(aspects['16:9']?.enabled === true, G.CONSIST, '16:9 画幅已启用', `${aspects['16:9']?.width}×${aspects['16:9']?.height}@${aspects['16:9']?.fps}fps`);
 expect(aspects['16:9']?.width === 1920 && aspects['16:9']?.height === 1080 && aspects['16:9']?.fps === 30, G.CONSIST, '16:9 规格为 1920×1080@30fps', '');
-expect(aspects['9:16'] && aspects['9:16'].enabled === false, G.CONSIST, '9:16 预留配置存在且保持关闭', `${aspects['9:16']?.width}×${aspects['9:16']?.height}`);
-expect(Boolean(aspects['16:9']?.summary && aspects['9:16']?.summary), G.CONSIST, '16:9 与 9:16 均预留 summary 布局段', '');
+expect(aspects['9:16']?.enabled === true, G.CONSIST, '9:16 竖屏画幅已启用', `${aspects['9:16']?.width}×${aspects['9:16']?.height}@${aspects['9:16']?.fps}fps`);
+expect(aspects['9:16']?.width === 1080 && aspects['9:16']?.height === 1920 && aspects['9:16']?.fps === 30, G.CONSIST, '9:16 规格为 1080×1920@30fps', '');
+expect(Boolean(aspects['16:9']?.summary && aspects['9:16']?.summary), G.CONSIST, '16:9 与 9:16 均含 summary 布局段', '');
+expect(Boolean(limits.nav_title === 16), G.CONSIST, 'limits.nav_title=16（可选页签短标题上限）', '');
+// 版式注册表（网页页签元数据唯一来源）
+const registryTypes = (sceneRegistry.types ?? []).map((t) => t.type);
+expect(
+  JSON.stringify(registryTypes) === JSON.stringify(['section_title', 'compare_cards', 'metaphor_ui', 'summary']),
+  G.CONSIST,
+  'config/scene-types.json 注册 4 种版式（顺序与规范一致）',
+  registryTypes.join(' / '),
+  `实际：${registryTypes.join(' / ')}`,
+);
+expect(
+  (sceneRegistry.types ?? []).every((t) => t.label && t.label !== t.type && t.glyph && t.desc && t.navHint),
+  G.CONSIST,
+  '版式注册表每项含中文名 / 图标 / 说明 / 页签标题规则',
+  '',
+  '存在缺字段的版式条目',
+);
 expect(Boolean(limits.summary && limits.summary.points_min === 2 && limits.summary.points_max === 4 && limits.summary.title === 20), G.CONSIST, 'limits.summary 已定义（title 20 / point 22 / points 2~4 / closing 24）', '');
 const expectedThemes = ['pixel_grid_orange', 'pixel_grid_mint', 'dark_keynote', 'whiteboard', 'ascii_crt'];
 expect(
@@ -259,7 +295,7 @@ try {
 }
 
 /* ------------------------------------------------------------------ 4. 示例脚本 */
-for (const file of ['examples/example.json', 'examples/minimal.json', 'examples/showcase.json', 'examples/theme-stress.json']) {
+for (const file of ['examples/example.json', 'examples/minimal.json', 'examples/quickstart.json', 'examples/showcase.json', 'examples/theme-stress.json', 'examples/portrait.json']) {
   const r = runCli(['validate', file, '--json']);
   let d = null;
   try {
@@ -347,10 +383,14 @@ try {
   expect(readme.includes('使用指南.md') && readme.includes('CHANGELOG.md'), G.DOCS, 'README 提供使用指南与更新日志入口', '');
   expect(readme.includes('npm run web') && readme.includes('theme-packs.json'), G.DOCS, 'README 包含网页工作台与主题包注册表说明', '');
   expect(readme.includes('docs/style-tests/REPORT.md'), G.DOCS, 'README 链接到风格线测试报告', '');
+  expect(readme.includes('scene-types.json') && readme.includes('nav_title'), G.DOCS, 'README 说明内容驱动页签（scene-types 注册表 / nav_title）', '');
+  expect(readme.includes('docs/style-tests/PORTRAIT-REPORT.md'), G.DOCS, 'README 链接到竖屏 9:16 测试报告', '');
   expect(guide.includes('script-cli.mjs') && guide.includes('spec --prompt'), G.DOCS, '使用指南包含 CLI 导入流程（spec --prompt）', '');
   expect(guide.includes('validate'), G.DOCS, '使用指南包含脚本校验用法', '');
   expect(guide.includes('npm run web'), G.DOCS, '使用指南包含网页工作台用法（npm run web）', '');
   expect(guide.includes('summary'), G.DOCS, '使用指南覆盖新增 summary 总结页', '');
+  expect(guide.includes('9:16') && guide.includes('nav_title'), G.DOCS, '使用指南覆盖竖屏 9:16 与 nav_title', '');
+  expect(guide.includes('scene-types.json') || guide.includes('内容驱动'), G.DOCS, '使用指南说明内容驱动页签', '');
 } catch (e) {
   fail(G.DOCS, '文档关键引用检查', String(e?.message ?? e));
 }
@@ -380,13 +420,17 @@ if (!ffprobe) {
   skip(G.MEDIA, 'out/*.mp4 规格探测', '未找到 Remotion 自带 ffprobe（先执行 npm install 再跑 release:check）');
 } else {
   const mediaTargets = [
-    {file: 'out/example.mp4', min: 60, max: 75},
-    {file: 'out/minimal.mp4', min: 15, max: 18},
-    {file: 'out/minimal-mint.mp4', min: 15, max: 18},
-    {file: 'out/themes/showcase-pixel_grid_orange.mp4', min: 30, max: 45},
-    {file: 'out/themes/showcase-dark_keynote.mp4', min: 30, max: 45},
-    {file: 'out/themes/showcase-whiteboard.mp4', min: 30, max: 45},
-    {file: 'out/themes/showcase-ascii_crt.mp4', min: 30, max: 45},
+    {file: 'out/example.mp4', min: 60, max: 75, w: 1920, h: 1080},
+    {file: 'out/minimal.mp4', min: 15, max: 18, w: 1920, h: 1080},
+    {file: 'out/minimal-mint.mp4', min: 15, max: 18, w: 1920, h: 1080},
+    {file: 'out/themes/showcase-pixel_grid_orange.mp4', min: 30, max: 45, w: 1920, h: 1080},
+    {file: 'out/themes/showcase-dark_keynote.mp4', min: 30, max: 45, w: 1920, h: 1080},
+    {file: 'out/themes/showcase-whiteboard.mp4', min: 30, max: 45, w: 1920, h: 1080},
+    {file: 'out/themes/showcase-ascii_crt.mp4', min: 30, max: 45, w: 1920, h: 1080},
+    {file: 'out/portrait/showcase-pixel_grid_orange.mp4', min: 30, max: 45, w: 1080, h: 1920},
+    {file: 'out/portrait/showcase-dark_keynote.mp4', min: 30, max: 45, w: 1080, h: 1920},
+    {file: 'out/portrait/showcase-whiteboard.mp4', min: 30, max: 45, w: 1080, h: 1920},
+    {file: 'out/portrait/showcase-ascii_crt.mp4', min: 30, max: 45, w: 1080, h: 1920},
   ];
   for (const t of mediaTargets) {
     const abs = path.join(ROOT, t.file);
@@ -413,7 +457,7 @@ if (!ffprobe) {
     if (v) {
       if (v.codec_name !== 'h264') problems.push(`视频编码 ${v.codec_name}`);
       if (v.pix_fmt !== 'yuv420p') problems.push(`像素格式 ${v.pix_fmt}`);
-      if (v.width !== 1920 || v.height !== 1080) problems.push(`分辨率 ${v.width}×${v.height}`);
+      if (v.width !== t.w || v.height !== t.h) problems.push(`分辨率 ${v.width}×${v.height}（应为 ${t.w}×${t.h}）`);
       if (v.r_frame_rate !== '30/1') problems.push(`帧率 ${v.r_frame_rate}`);
       const vd = Number(v.duration);
       if (!(vd >= t.min && vd <= t.max)) problems.push(`时长 ${vd.toFixed(2)}s 不在 ${t.min}~${t.max}s`);

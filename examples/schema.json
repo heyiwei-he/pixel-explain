@@ -7,7 +7,7 @@
   "required": ["scenes"],
   "additionalProperties": false,
   "properties": {
-    "aspect": {"type": "string", "enum": ["16:9", "9:16"], "default": "16:9", "description": "当前仅 16:9 可导出，9:16 为后续版本预留"},
+    "aspect": {"type": "string", "enum": ["16:9", "9:16"], "default": "16:9", "description": "画幅：16:9 横屏（1920×1080）或 9:16 竖屏（1080×1920），以 config/aspects.json 的 enabled 为准"},
     "theme": {"type": "string", "enum": ["pixel_grid_orange", "pixel_grid_mint", "dark_keynote", "whiteboard", "ascii_crt"], "default": "pixel_grid_orange", "description": "主题名；二期候选 swiss-motion / caption-news / blueprint / paper-popup / ink-wash 仅保留接口，未实现"},
     "voice": {"type": "string", "default": "zh-CN-YunxiNeural", "description": "edge-tts 音色名"},
     "rate": {"type": "string", "default": "+0%", "description": "语速，如 +8% / -5%"},
@@ -21,6 +21,7 @@
         "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
         "type": {"type": "string", "enum": ["section_title", "compare_cards", "metaphor_ui", "summary"]},
         "section": {"type": "string", "maxLength": 34, "description": "顶栏右上角章节编号"},
+        "nav_title": {"type": "string", "maxLength": 16, "description": "可选：网页工作台场景页签短标题；不写按内容自动提取（标题页/总结页取 title，对比卡取两卡标题，比喻界面取 left.label → item_title → 旁白首句）"},
         "narration": {"type": "string", "minLength": 1, "maxLength": 400}
       },
       "allOf": [

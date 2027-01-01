@@ -34,8 +34,27 @@ const RATE_RE = /^[+-]\d+%$/;
 const ID_RE = /^[A-Za-z0-9_-]+$/;
 const MAX_NARRATION = 400;
 const MAX_CAPTION_LINES = 2;
-const SCENE_TYPES = ['section_title', 'compare_cards', 'metaphor_ui', 'summary'];
-const COMMON_SCENE_KEYS = ['id', 'type', 'section', 'narration'];
+/**
+ * 场景版式注册表（config/scene-types.json）：type 顺序、中文名与说明的唯一来源。
+ * 读取失败时才回退到内置 4 类，保证 CLI 在缺文件时仍可用。
+ */
+const SCENE_REGISTRY = (() => {
+  try {
+    const reg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/scene-types.json'), 'utf-8'));
+    if (Array.isArray(reg.types) && reg.types.length) return reg.types;
+  } catch {
+    // fall through
+  }
+  return [
+    {type: 'section_title', label: '标题页', short: '标题', glyph: 'T', desc: '章节标题 · 逐字显现 · 吉祥物', navHint: '页签主标题取 title 字段'},
+    {type: 'compare_cards', label: '对比卡', short: '对比', glyph: '⇄', desc: '双栏对比 · 两张卡片', navHint: '页签主标题取两张卡片标题组合（A vs B）'},
+    {type: 'metaphor_ui', label: '比喻界面', short: '比喻', glyph: '◧', desc: '左比喻场景 + 右界面示意', navHint: '页签主标题取 left.label，缺省用列表项标题或旁白首句'},
+    {type: 'summary', label: '总结页', short: '总结', glyph: '☰', desc: '要点清单 + 收尾金句', navHint: '页签主标题取 title 字段'},
+  ];
+})();
+const SCENE_TYPES = SCENE_REGISTRY.map((t) => t.type);
+const SCENE_TYPE_LABELS = Object.fromEntries(SCENE_REGISTRY.map((t) => [t.type, t.label]));
+const COMMON_SCENE_KEYS = ['id', 'type', 'section', 'nav_title', 'narration'];
 const TYPE_KEYS = {
   section_title: ['title', 'subtitle', 'mascot'],
   compare_cards: ['cards'],
@@ -77,7 +96,7 @@ const loadContext = () => {
   } catch {
     // theme-packs.json 可选：旧项目没有该文件时只按 themes.json 工作
   }
-  return {themes, aspects, limits, assets: manifest.assets ?? {}, themePacks};
+  return {themes, aspects, limits, assets: manifest.assets ?? {}, themePacks, sceneRegistry: SCENE_REGISTRY};
 };
 
 /** 二期预留（status=planned）的主题包 id 及其下划线别名 → 用于给出更清楚的报错 */
@@ -218,8 +237,8 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
     } else if (!ctx.aspects[raw.aspect].enabled) {
       err(
         '$.aspect',
-        `画幅 "${raw.aspect}" 是 v2 预留预设（config/aspects.json 中 enabled=false），v1 只能导出 "16:9"`,
-        '请把 aspect 改成 "16:9"',
+        `画幅 "${raw.aspect}" 尚未开放（config/aspects.json 中 enabled=false）`,
+        `请改用已开放的画幅：${enabledAspectKeys.join(' / ')}`,
       );
     } else {
       aspectKey = raw.aspect;
@@ -384,6 +403,8 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
 
     // 章节标签
     checkText(rs, 'section', p, ctx.limits.section, {label: '章节标签'});
+    // 可选：网页工作台场景页签的短标题；不写则按内容自动提取（见各版式分支）
+    const navTitleRaw = checkText(rs, 'nav_title', p, ctx.limits.nav_title ?? 16, {label: '页签短标题'});
 
     // 旁白台词 + 字幕切句
     let captionCount = 0;
@@ -427,7 +448,7 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
       }
     }
 
-    const summary = {id: id ?? `#${idx + 1}`, type: typeOk ? type : '?', title: '（待补充）', captionCount, captions};
+    const summary = {id: id ?? `#${idx + 1}`, type: typeOk ? type : '?', title: '（待补充）', navTitleSource: 'none', captionCount, captions};
 
     /* ---------- 各场景类型的槽位 ---------- */
     if (type === 'section_title') {
@@ -435,7 +456,10 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
       const title = checkText(rs, 'title', p, L.title, {required: true, label: '主标题'});
       checkText(rs, 'subtitle', p, L.subtitle, {label: '副标题'});
       checkAsset(rs, 'mascot', p, {label: '吉祥物', fallback: theme?.mascot?.default});
-      if (title) summary.title = title;
+      if (title) {
+        summary.title = title;
+        summary.navTitleSource = 'title';
+      }
     } else if (type === 'compare_cards') {
       const L = ctx.limits.compare_cards;
       const cardsRaw = rs.cards;
@@ -483,10 +507,14 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
           if (ci < 2 && cTitle) cardTitles.push(cTitle);
         });
       }
-      if (cardTitles.length) summary.title = cardTitles.join(' vs ');
+      if (cardTitles.length) {
+        summary.title = cardTitles.join(' vs ');
+        summary.navTitleSource = 'cards.title';
+      }
     } else if (type === 'metaphor_ui') {
       const L = ctx.limits.metaphor_ui;
-      const parts = [];
+      let metaLabel = '';
+      let metaItem = '';
 
       const left = rs.left;
       if (!isPlainObject(left)) {
@@ -494,7 +522,7 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
       } else {
         const lp = `${p}.left`;
         checkUnknownKeys(left, LEFT_KEYS, lp, 'left 对象');
-        checkText(left, 'label', lp, L.left_label, {label: '左侧标签'});
+        metaLabel = checkText(left, 'label', lp, L.left_label, {label: '左侧标签'}) || '';
         checkAsset(left, 'scene_asset', lp, {label: '左侧场景图', fallback: 'ramen_shop_cat'});
       }
 
@@ -504,10 +532,10 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
       } else {
         const rp = `${p}.right`;
         checkUnknownKeys(right, RIGHT_KEYS, rp, 'right 对象');
-        const hl = checkText(right, 'header_left', rp, L.header_left, {label: '窗口标题栏左字'});
-        const hr = checkText(right, 'header_right', rp, L.header_right, {label: '窗口标题栏右字'});
+        checkText(right, 'header_left', rp, L.header_left, {label: '窗口标题栏左字'});
+        checkText(right, 'header_right', rp, L.header_right, {label: '窗口标题栏右字'});
         checkAsset(right, 'item_asset', rp, {label: '列表项图标', fallback: 'ramen_bowl'});
-        checkText(right, 'item_title', rp, L.item_title, {label: '列表项名称'});
+        metaItem = checkText(right, 'item_title', rp, L.item_title, {label: '列表项名称'}) || '';
 
         // options：最多 4 个、每个最多 6 字
         if (right.options !== undefined && right.options !== null) {
@@ -574,10 +602,17 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
             });
           }
         }
-        if (hl) parts.push(hl);
-        if (hr) parts.push(hr);
+        if (metaLabel) {
+          summary.title = metaLabel;
+          summary.navTitleSource = 'left.label';
+        } else if (metaItem) {
+          summary.title = metaItem;
+          summary.navTitleSource = 'right.item_title';
+        } else if (captions[0]) {
+          summary.title = truncateHint(captions[0], ctx.limits.nav_title ?? 16);
+          summary.navTitleSource = 'narration';
+        }
       }
-      if (parts.length) summary.title = parts.join(' · ');
     } else if (type === 'summary') {
       const L = ctx.limits.summary;
       const title = checkText(rs, 'title', p, L.title, {required: true, label: '总结页标题'});
@@ -613,9 +648,18 @@ const validateScript = (raw, ctx, {lenient = false} = {}) => {
       }
       checkText(rs, 'closing', p, L.closing, {label: '收尾金句'});
       checkAsset(rs, 'mascot', p, {label: '吉祥物', fallback: theme?.mascot?.default});
-      if (title) summary.title = title;
+      if (title) {
+        summary.title = title;
+        summary.navTitleSource = 'title';
+      }
     }
 
+    // 显式 nav_title 优先于自动提取
+    if (navTitleRaw) {
+      summary.title = navTitleRaw;
+      summary.navTitleSource = 'nav_title';
+    }
+    summary.navTitle = summary.title;
     sceneSummaries.push(summary);
   });
 
@@ -641,10 +685,12 @@ const buildRulesList = (ctx) => {
   const plannedNames = (ctx.themePacks?.packs ?? []).filter((p) => p.status === 'planned').map((p) => `"${p.id}"`);
   return [
     `合法 JSON：双引号、无注释、无尾逗号；顶层只允许 ${'`aspect`、`theme`、`voice`、`rate`、`scenes`'} 这 5 个字段，不要新增任何字段。`,
-    `\`aspect\` 只能写 ${availableAspects.map((a) => `"${a}"`).join('、')}${reservedAspects.length ? `（${reservedAspects.map((a) => `"${a}"`).join('、')} 是 v2 预留，禁止写）` : ''}；不写默认 "${DEFAULTS.aspect}"。`,
+    `\`aspect\` 只能写 ${availableAspects.map((a) => `"${a}"`).join('、')}${reservedAspects.length ? `（${reservedAspects.map((a) => `"${a}"`).join('、')} 尚未开放，禁止写入脚本）` : ''}；不写默认 "${DEFAULTS.aspect}"。`,
     `\`theme\` 只能从以下主题里选：${themeKeys.map((t) => `"${t}"`).join('、')}；不写默认 "${DEFAULTS.theme}"。（二期预留主题 ${plannedNames.length ? plannedNames.join('、') : '（无）'} 仅保留接口，尚未实现，禁止写入脚本。）`,
     `\`voice\` 不写默认 "${DEFAULTS.voice}"；\`rate\` 不写默认 "${DEFAULTS.rate}"，格式为 [+-]数字%，如 "+10%"、"-5%"。`,
-    '`scenes` 至少 1 场（建议 3~8 场，每场约 8~12 秒）；每场的 `id` 必须唯一（s1、s2、s3 …），`type` 四选一（section_title / compare_cards / metaphor_ui / summary），`narration` 必填。',
+    `\`scenes\` 至少 1 场（建议 3~8 场，每场约 8~12 秒）；每场的 \`id\` 必须唯一（s1、s2、s3 …），\`type\` 从版式工具箱里按内容选（${SCENE_TYPES.map((t) => `\`${t}\``).join(' / ')}），\`narration\` 必填。`,
+    '**版式按内容选、宁缺毋滥**：版式只是工具箱——同一种可以重复用，也可以整条视频都不用某一种，**不要求四类齐全**。先想清楚这一段要表达什么，再挑最合适的版式：抛主题/转场用 `section_title`；讲两者差异才用 `compare_cards`；把抽象概念讲成生活经验或用界面/流程打比方才用 `metaphor_ui`；要收束 2~4 条要点才用 `summary`。没有对比不要硬拆对比卡，没有要点清单不要硬加总结页。',
+    `每个场景可选 \`nav_title\`（≤${ctx.limits.nav_title ?? 16} 字）：网页工作台场景页签的短标题。不写时页签自动取内容：\`section_title\` / \`summary\` 取 \`title\`，\`compare_cards\` 取两张卡片标题（A vs B），\`metaphor_ui\` 取 \`left.label\`，缺省用列表项标题或旁白首句。`,
     '每个文字槽位都不得超过字段表里的字数上限（超限会被校验判错；渲染端也会截断并告警）；不要在文字里自己加换行或省略号。',
     `\`compare_cards\` 的 \`cards\` 必须恰好 2 张；\`metaphor_ui\` 的 \`options\` 最多 4 个、\`footer_tags\` 最多 2 个；\`summary\` 的 \`points\` 必须 ${ctx.limits.summary.points_min}~${ctx.limits.summary.points_max} 条、每条最多 ${ctx.limits.summary.point} 字。`,
     `\`tint\` 只能从 ${tintNames.map((t) => `"${t}"`).join('、')} 里选；所有素材名（\`mascot\`、\`icon\`、\`illustration\`、\`scene_asset\`、\`item_asset\`）只能从「可用素材」清单里选：${assetIds.map((a) => `"${a}"`).join('、')}。`,
@@ -671,15 +717,21 @@ const buildBody = (ctx) => {
         `| \`${name}\` | ${t.label} | ${Object.keys(t.tints).join(' / ')} | \`${t.mascot?.default ?? ''}\` |`,
     )
     .join('\n');
-  const examplePath = path.join(ROOT, 'examples/minimal.json');
-  const exampleJson = fs.existsSync(examplePath) ? fs.readFileSync(examplePath, 'utf-8').trim() : '';
+  const examplePath = path.join(ROOT, 'examples/quickstart.json');
+  const fallbackExamplePath = path.join(ROOT, 'examples/minimal.json');
+  const exampleRel = fs.existsSync(examplePath) ? 'examples/quickstart.json' : 'examples/minimal.json';
+  const exampleJson = fs.existsSync(examplePath)
+    ? fs.readFileSync(examplePath, 'utf-8').trim()
+    : fs.existsSync(fallbackExamplePath)
+      ? fs.readFileSync(fallbackExamplePath, 'utf-8').trim()
+      : '';
 
   const lines = [];
   lines.push('## 顶层字段');
   lines.push('');
   lines.push('| 字段 | 必填 | 说明 |');
   lines.push('| --- | --- | --- |');
-  lines.push(`| \`aspect\` | 否 | 画幅，默认 "${DEFAULTS.aspect}"；可用：${availableAspects.map((a) => `\`${a}\``).join('、')}${reservedAspects.length ? `；预留不可用：${reservedAspects.map((a) => `\`${a}\``).join('、')}` : ''} |`);
+  lines.push(`| \`aspect\` | 否 | 画幅，默认 "${DEFAULTS.aspect}"；可用：${availableAspects.map((a) => `\`${a}\``).join('、')}${reservedAspects.length ? `；尚未开放：${reservedAspects.map((a) => `\`${a}\``).join('、')}` : ''} |`);
   lines.push(`| \`theme\` | 否 | 配色主题，默认 "${DEFAULTS.theme}"；可选：${Object.keys(themes).map((t) => `\`${t}\``).join('、')} |`);
   lines.push(`| \`voice\` | 否 | edge-tts 音色，默认 "${DEFAULTS.voice}"；常用：\`zh-CN-YunxiNeural\`（男）、\`zh-CN-XiaoxiaoNeural\`（女）、\`zh-CN-YunjianNeural\`（男） |`);
   lines.push(`| \`rate\` | 否 | 语速，默认 "${DEFAULTS.rate}"；格式 [+-]数字%，如 \`+10%\`、\`-5%\` |`);
@@ -692,13 +744,16 @@ const buildBody = (ctx) => {
   lines.push('| `id` | 是 | — | 唯一编号，仅限英文字母、数字、下划线、短横线，如 `s1`、`s2` |');
   lines.push(`| \`type\` | 是 | — | ${SCENE_TYPES.map((t) => `\`${t}\``).join(' / ')} |`);
   lines.push(`| \`section\` | 否 | ${L.section} 字 | 顶栏右上角的章节标签，如 "02 / SECTION"、"04 · 为什么只给一个接 MCP?"；不写自动填 "01 / SCENE" |`);
+  lines.push(`| \`nav_title\` | 否 | ${L.nav_title ?? 16} 字 | 网页工作台场景页签的短标题；不写按内容自动提取（标题页/总结页取 \`title\`，对比卡取两张卡标题，比喻界面取 \`left.label\` → 列表项标题 → 旁白首句） |`);
   lines.push(`| \`narration\` | 是 | 建议 ≤${MAX_NARRATION} 字 | 这一场的配音台词，同时按句切成底部字幕（见「台词与字幕」） |`);
   lines.push('');
-  lines.push('## 四种场景与槽位字段');
+  lines.push('## 版式工具箱（4 种版式，按内容选，可重复 / 可缺省）');
+  lines.push('');
+  lines.push('> 版式只是工具箱，**不是每类都要用一次**：同一版式可以连续用，整条视频不用某一种也完全正常。先按内容列好要讲的几段，再给每段挑最合适的版式。');
   lines.push('');
   lines.push('### 1) `section_title` · 章节标题页');
   lines.push('');
-  lines.push('用途：开场、转场、抛出观点、结尾。布局：居中超大像素标题 + 副标题胶囊 + 左右对称橙色 `+` 装饰 + 右下角吉祥物。');
+  lines.push('什么时候用：开场抛出主题、中间转场、结尾收束观点。布局：居中超大标题 + 副标题胶囊 + 左右对称装饰 + 右下角吉祥物。');
   lines.push('');
   lines.push('| 字段 | 必填 | 上限 | 默认 | 说明 |');
   lines.push('| --- | --- | --- | --- | --- |');
@@ -708,7 +763,7 @@ const buildBody = (ctx) => {
   lines.push('');
   lines.push('### 2) `compare_cards` · 双栏对比卡');
   lines.push('');
-  lines.push('用途：对比两个概念、工具或方案。布局：左右对称两张大卡片，必须**恰好 2 张**。每张卡片的字段：');
+  lines.push('什么时候用：确实要对比两个概念、工具或方案时才用，**不要为了凑版式硬拆对比**。布局：两张卡片（横屏左右分栏，竖屏上下堆叠），必须**恰好 2 张**。每张卡片的字段：');
   lines.push('');
   lines.push('| 字段 | 必填 | 上限 | 默认 | 说明 |');
   lines.push('| --- | --- | --- | --- | --- |');
@@ -722,7 +777,7 @@ const buildBody = (ctx) => {
   lines.push('');
   lines.push('### 3) `metaphor_ui` · 左比喻 + 右界面示意');
   lines.push('');
-  lines.push('用途：用生活化场景比喻来解释软件界面、操作流程或系统结构。布局：左边像素插画框（底部标签），右边模拟软件窗口（标题栏、列表项、按钮组、主按钮、底部对比标签）。');
+  lines.push('什么时候用：把抽象概念讲成生活化场景、或用界面操作打比方时才用（同一视频里可以出现多次）。布局：一边是场景插画框（底部标签），另一边是模拟软件窗口（标题栏、列表项、按钮组、主按钮、底部对比标签）；横屏左右排布，竖屏上下堆叠。');
   lines.push('');
   lines.push('| 字段 | 必填 | 上限 | 默认 | 说明 |');
   lines.push('| --- | --- | --- | --- | --- |');
@@ -740,7 +795,7 @@ const buildBody = (ctx) => {
   lines.push('');
   lines.push('### 4) `summary` · 总结页');
   lines.push('');
-  lines.push('用途：结尾收束观点、列 2~4 条要点。布局：左侧要点面板（标题 + 编号要点逐条弹入 + 底部强调色收尾金句），右侧吉祥物。');
+  lines.push('什么时候用：结尾确实要收束成 2~4 条要点时才用；没有要点清单就用 `section_title` 收尾即可，不要硬加。布局：要点面板（标题 + 编号要点逐条弹入 + 底部强调色收尾金句）+ 吉祥物；横屏左右排布，竖屏上下堆叠。');
   lines.push('');
   lines.push('| 字段 | 必填 | 上限 | 默认 | 说明 |');
   lines.push('| --- | --- | --- | --- | --- |');
@@ -775,7 +830,7 @@ const buildBody = (ctx) => {
   const a16 = ctx.aspects[availableAspects[0] ?? '16:9'];
   lines.push('## 画幅与字幕规格');
   lines.push('');
-  lines.push(`- 可用画幅：${availableAspects.map((a) => `\`${a}\`（${ctx.aspects[a].width}×${ctx.aspects[a].height} @ ${ctx.aspects[a].fps}fps）`).join('、')}${reservedAspects.length ? `；预留但未开放：${reservedAspects.map((a) => `\`${a}\``).join('、')}（脚本里禁止使用）` : ''}。`);
+  lines.push(`- 可用画幅：${availableAspects.map((a) => `\`${a}\`（${ctx.aspects[a].width}×${ctx.aspects[a].height} @ ${ctx.aspects[a].fps}fps）`).join('、')}${reservedAspects.length ? `；尚未开放：${reservedAspects.map((a) => `\`${a}\``).join('、')}（脚本里禁止使用）` : ''}。`);
   lines.push(`- 底部字幕条：单行优先、自动换行，最多 ${MAX_CAPTION_LINES} 行；单行容量 ${a16?.caption?.lineCapacity ?? 30} 个全角字宽（英文/数字约按 0.6 个全角字宽计）；每个配音单元建议不超过 ${a16?.caption?.softChars ?? 28} 字。`);
   lines.push(`- 最短场景时长 ${a16?.minSceneSeconds ?? 3.6} 秒；实际时长由配音的真实音频长度决定，不需要也不要在脚本里写时长。`);
   lines.push('');
@@ -789,16 +844,19 @@ const buildBody = (ctx) => {
   lines.push('');
   lines.push('## 怎么写好一场（内容规划建议）');
   lines.push('');
-  lines.push('- **开场 / 结尾**：`section_title`，一句话抛出主题或收束观点。');
-  lines.push('- **对比概念**：`compare_cards`，左右两张卡的标题风格尽量对称（短词对短词），`caption_desc` 各一句、长度相近。');
-  lines.push('- **讲界面、流程、操作**：`metaphor_ui`，左边用生活化比喻（拉面店等），右边对应软件窗口；`footer_tags` 用来点出两者的差别。');
-  lines.push('- **结尾收束**：`summary`，标题一句话 + 2~4 条要点（建议 3 条，每条一个短句）+ 一句 `closing` 金句。');
+  lines.push('- **先内容、后版式**：先把讲解拆成 3~8 段（每段一个意思），再给每段挑版式；版式可以重复，也可以缺省，**不要为了「四类齐全」硬凑一页一种**。');
+  lines.push('- **抛主题 / 转场 / 收束观点**：`section_title`，一句话点题；开场和结尾都用它很正常。');
+  lines.push('- **确实在对比两者**：`compare_cards`，两张卡的标题风格尽量对称（短词对短词），`caption_desc` 各一句、长度相近。没有对比关系就别用。');
+  lines.push('- **打比方、讲界面或流程**：`metaphor_ui`，一边用生活化场景，另一边对应软件窗口；`footer_tags` 用来点出两者差别。同一个视频里可以多次用。');
+  lines.push('- **确实有 2~4 条要点要收束**：`summary`，标题一句话 + 2~4 条要点（建议 3 条，每条一个短句）+ 一句 `closing` 金句；没有要点清单就省略。');
   lines.push('- **换主题**：同一份脚本只需改 `theme`（或命令行 `--theme`）即可切换像素 / 暗色科技发布 / 白板讲解 / ASCII 终端等主题包，文案不用改。');
   lines.push('- 3~8 个场景讲清一个小知识点，成片约 30~90 秒，最适合 B 站知识区节奏。');
   lines.push('- 配色建议：第 1 张卡 `mint`、第 2 张卡 `amber`；需要更醒目时用 `orange`；补充说明用 `sky`。');
   lines.push('');
   if (exampleJson) {
-    lines.push('## 完整示例（合法且可直接渲染，源文件 examples/minimal.json）');
+    lines.push(`## 完整示例（合法且可直接渲染，源文件 ${exampleRel}）`);
+    lines.push('');
+    lines.push('> 这份示例的版式是内容驱动的：`section_title` 和 `metaphor_ui` 各用了两次，没有出现 `summary`——版式按需取用即可。');
     lines.push('');
     lines.push('```json');
     lines.push(exampleJson);
@@ -814,13 +872,13 @@ const buildSpecText = (ctx, {promptMode = false} = {}) => {
   const body = buildBody(ctx);
   const out = [];
   if (promptMode) {
-    out.push('# 像素风讲解视频脚本生成提示词（把本提示词整段导入给 AI）');
+    out.push('# 讲解视频脚本生成提示词（把本提示词整段导入给 AI）');
     out.push('');
-    out.push('你是一名「像素风知识讲解视频」的脚本编剧兼结构化数据生成器。你的唯一任务是：把用户的需求写成一份**完全符合下方规范**的脚本 JSON。');
+    out.push('你是一名「知识讲解视频」的脚本编剧兼结构化数据生成器。你的唯一任务是：把用户的需求写成一份**完全符合下方规范**的脚本 JSON。');
     out.push('');
     out.push('## 你的工作流程');
     out.push('');
-    out.push('1. 读需求，先规划 3~8 个场景：开场用 `section_title`，中间用 `compare_cards`、`metaphor_ui` 或 `summary` 把知识点讲清楚，结尾可用 `summary` 收束要点。');
+    out.push('1. 读需求，先按内容规划 3~8 个场景：**先想清楚每段要表达什么，再挑版式**（版式工具箱：`section_title` / `compare_cards` / `metaphor_ui` / `summary`）。版式按需取用——同一种可以重复，也可以整段视频都不用某一种，**不要为了凑齐四类硬拆一页一种**：有对比才用对比卡，有要点清单才用总结页，抛主题/转场/收束观点用标题页就够。');
     out.push('2. 只写文案（标题、短句、台词、素材名、颜色名），不要写坐标、像素值、颜色代码、动画、时长或字幕时间戳——这些由模板自动完成。');
     out.push('3. 把脚本写成合法 JSON 文件：用户指定了路径就写到那里，没指定默认写 `examples/generated.json`。');
     out.push('4. 如果你能运行命令：写完立刻运行 `node scripts/script-cli.mjs validate <文件>` 自检；有错误就按提示逐条修正并重跑，直到看到「✓ 规范校验通过」再结束。用户要成片时，再运行 `node scripts/render.mjs --script <文件> --out out/<名字>.mp4`。');
@@ -839,7 +897,8 @@ const buildSpecText = (ctx, {promptMode = false} = {}) => {
     out.push('## 自检清单（输出前逐条确认）');
     out.push('');
     out.push('- [ ] 顶层只有 `aspect` / `theme` / `voice` / `rate` / `scenes`，没有多余字段，字段名没有拼错。');
-    out.push('- [ ] 每个场景都有唯一的 `id`、合法的 `type`、非空 `narration`。');
+    out.push('- [ ] 版式是按每段内容挑的：可以重复、可以缺省，没有为了「四类齐全」硬加对比卡或总结页。');
+    out.push('- [ ] 每个场景都有唯一的 `id`、合法的 `type`、非空 `narration`；可选的 `nav_title` 不超过上限。');
     out.push('- [ ] 每个文字槽位都没有超过上限（数一下中文字符和英文字符，各算 1 个）。');
     out.push('- [ ] `compare_cards` 恰好 2 张卡片；每张卡片的 `icon` 都来自素材清单。');
     out.push('- [ ] `metaphor_ui` 的 `options` ≤4 个且每个 ≤6 字，`footer_tags` ≤2 个且每个 ≤12 字。');
@@ -849,7 +908,7 @@ const buildSpecText = (ctx, {promptMode = false} = {}) => {
     out.push('');
     out.push('现在，等用户描述需求，然后按上述规范产出脚本。');
   } else {
-    out.push(`# 像素风讲解视频脚本规范 · v${VERSION}`);
+    out.push(`# 讲解视频脚本规范 · v${VERSION}`);
     out.push('');
     out.push('一句话：脚本是一份 JSON 文案，只写**每一场用什么版式 + 填什么字 + 念什么台词**；排版、动画、配音、字幕同步全部由模板自动完成。');
     out.push('');
@@ -899,6 +958,7 @@ const buildSpecData = (ctx) => {
       maxNarrationChars: MAX_NARRATION,
     },
     sceneTypes: SCENE_TYPES,
+    sceneRegistry: SCENE_REGISTRY.map((t) => ({type: t.type, label: t.label ?? t.type, short: t.short ?? t.label ?? t.type, glyph: t.glyph ?? '◇', desc: t.desc ?? '', navHint: t.navHint ?? ''})),
     themePacks: (ctx.themePacks?.packs ?? []).map((p) => ({id: p.id, label: p.label, status: p.status, themes: p.themes, defaultTheme: p.defaultTheme})),
     themes: Object.fromEntries(
       Object.entries(themes).map(([name, t]) => [
