@@ -162,6 +162,10 @@
     const voiceSel = $('#voiceSel');
     voiceSel.innerHTML = meta.voices.map((v) => `<option value="${v.id}">${escapeHtml(v.label)}</option>`).join('');
     voiceSel.value = meta.defaults.voice;
+    // 试听说明文案由 /api/meta 下发（缺省回退到固定文案）
+    const previewNote = $('#voicePreviewNote');
+    if (previewNote) previewNote.textContent = meta.voices?.[0]?.previewNote || '试听为预生成样音（固定语速 +0%，不实时调用 TTS）';
+    updateVoicePreviewUi();
     const rateSel = $('#rateSel');
     rateSel.innerHTML = meta.rates.map((r) => `<option value="${r}">${r === '+0%' ? '+0%（原速）' : r}</option>`).join('');
     rateSel.value = meta.defaults.rate;
@@ -722,6 +726,166 @@
       /* ignore */
     }
   };
+
+  /* ------------------------------------------------------------------ 音色试听（预生成静态 MP3，不实时调用 TTS） */
+  // 状态机：idle（待播）→ loading（加载中）→ playing（播放中）→ ended（播完）/ error（失败）
+  const voicePreview = {audio: null, state: 'idle', token: 0};
+
+  const voicePreviewEls = () => ({
+    btn: $('#btnVoicePreview'),
+    status: $('#voicePreviewStatus'),
+    sel: $('#voiceSel'),
+  });
+
+  const currentVoice = () => {
+    const id = $('#voiceSel')?.value;
+    return (state.meta?.voices || []).find((v) => v.id === id) || null;
+  };
+
+  const VOICE_BTN_TEXT = {
+    idle: '▶ 试听',
+    loading: '加载中…',
+    playing: '⏹ 停止',
+    ended: '↻ 重播',
+    error: '↻ 重试',
+  };
+
+  const voiceAriaLabel = (voice, s) => {
+    const name = voice?.label || voice?.id || '当前音色';
+    const map = {
+      idle: `试听${name}的预生成样音`,
+      loading: `正在加载${name}的试听样音`,
+      playing: `停止播放${name}的试听样音`,
+      ended: `重新播放${name}的试听样音`,
+      error: `重试播放${name}的试听样音`,
+    };
+    return map[s] || `试听${name}的样音`;
+  };
+
+  const updateVoicePreviewUi = (statusMsg = null) => {
+    const {btn, status} = voicePreviewEls();
+    if (!btn) return;
+    const voice = currentVoice();
+    btn.textContent = VOICE_BTN_TEXT[voicePreview.state] || VOICE_BTN_TEXT.idle;
+    btn.setAttribute('aria-pressed', String(voicePreview.state === 'playing'));
+    btn.setAttribute('aria-busy', String(voicePreview.state === 'loading'));
+    btn.setAttribute('aria-label', voiceAriaLabel(voice, voicePreview.state));
+    if (!status) return;
+    if (statusMsg) {
+      status.textContent = statusMsg;
+      status.classList.toggle('error', voicePreview.state === 'error');
+    } else if (voicePreview.state === 'idle') {
+      status.textContent = '';
+      status.classList.remove('error');
+    }
+  };
+
+  const ensureVoiceAudio = () => {
+    if (voicePreview.audio) return voicePreview.audio;
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.addEventListener('playing', () => {
+      if (voicePreview.state !== 'loading') return;
+      voicePreview.state = 'playing';
+      updateVoicePreviewUi(`正在播放${currentVoice()?.label || ''}的预生成样音（固定语速 +0%）`);
+    });
+    audio.addEventListener('ended', () => {
+      if (voicePreview.state !== 'playing') return;
+      voicePreview.state = 'ended';
+      updateVoicePreviewUi('样音播放结束，可点击重播');
+    });
+    audio.addEventListener('error', () => {
+      // 主动停止/切换会清空 src，此时的 error 忽略；只有加载/播放中出错才提示
+      if (voicePreview.state === 'loading' || voicePreview.state === 'playing') {
+        failVoicePreview('试听样音加载或播放失败，请确认本地服务正常后重试');
+      }
+    });
+    voicePreview.audio = audio;
+    return audio;
+  };
+
+  const failVoicePreview = (msg) => {
+    if (voicePreview.state === 'error' || voicePreview.state === 'idle') return;
+    voicePreview.state = 'error';
+    try {
+      voicePreview.audio?.pause();
+    } catch {
+      /* ignore */
+    }
+    updateVoicePreviewUi(msg);
+  };
+
+  const stopVoicePreview = () => {
+    voicePreview.token += 1; // 使在途的 play() 结果失效
+    const audio = voicePreview.audio;
+    if (audio) {
+      audio.pause();
+      try {
+        audio.currentTime = 0;
+        audio.removeAttribute('src');
+        audio.load();
+      } catch {
+        /* ignore */
+      }
+    }
+    voicePreview.state = 'idle';
+    updateVoicePreviewUi('');
+  };
+
+  const playVoicePreview = async () => {
+    const voice = currentVoice();
+    if (!voice?.preview) {
+      voicePreview.state = 'error';
+      updateVoicePreviewUi('当前音色没有可用的试听样音，请检查 /api/meta 配置');
+      return;
+    }
+    const audio = ensureVoiceAudio();
+    const token = ++voicePreview.token;
+    if (voicePreview.state === 'ended' || voicePreview.state === 'error') {
+      try {
+        audio.currentTime = 0;
+      } catch {
+        /* ignore */
+      }
+    }
+    voicePreview.state = 'loading';
+    updateVoicePreviewUi(`正在加载${voice.label}的试听样音…`);
+    audio.src = voice.preview;
+    try {
+      await audio.play();
+      if (token !== voicePreview.token) return; // 已被停止或切换音色
+      voicePreview.state = 'playing';
+      updateVoicePreviewUi(`正在播放${voice.label}的预生成样音（固定语速 +0%）`);
+    } catch (err) {
+      if (token !== voicePreview.token) return;
+      // AbortError 来自主动停止/切换，不算失败
+      if (err?.name === 'AbortError') return;
+      failVoicePreview('试听播放失败，请点击「重试」或检查本地服务后再试');
+    }
+  };
+
+  const onVoicePreviewClick = () => {
+    if (voicePreview.state === 'playing' || voicePreview.state === 'loading') {
+      stopVoicePreview(); // 播放中再点 / 加载中再点 = 停止/取消
+    } else {
+      playVoicePreview(); // idle / ended / error：试听、重播或重试
+    }
+  };
+
+  const bindVoicePreview = () => {
+    const {btn, sel} = voicePreviewEls();
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', onVoicePreviewClick);
+    }
+    if (sel && !sel.dataset.previewBound) {
+      sel.dataset.previewBound = '1';
+      // 切换音色：立即停止上一条（含加载中/播完态），音源随下拉切换；不自动播放新音色。
+      // 即使当前是空闲态也要刷新 aria-label（音色名随选择变化）。
+      sel.addEventListener('change', () => stopVoicePreview());
+    }
+  };
+  bindVoicePreview();
 
   /* ------------------------------------------------------------------ 启动 */
   const boot = async () => {

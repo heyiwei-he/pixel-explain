@@ -57,6 +57,12 @@
 | --- | --- |
 | ![网页工作台·白板](docs/screenshots/web-studio-whiteboard.png) | ![网页工作台·ASCII CRT](docs/screenshots/web-studio-ascii-crt.png) |
 
+**音色试听（v2.1 追加 · 右栏配音下拉旁的「▶ 试听」）**：样音为仓库内预生成的固定短句 MP3，页面不实时调用 TTS；播放中按钮变「⏹ 停止」，播完变「↻ 重播」，切换音色立即停止旧样音且不自动播放。
+
+| 像素主题 · 试听按钮与小字说明 | 暗色科技发布主题 · 试听按钮与小字说明 |
+| --- | --- |
+| ![音色试听·像素](docs/screenshots/web-studio-voice-preview-pixel.png) | ![音色试听·暗色](docs/screenshots/web-studio-voice-preview-dark-keynote.png) |
+
 成片文件：`out/example.mp4`（7 个场景 · 67.83 秒 · 4,276,558 字节 ≈ 4.1 MB）、`out/minimal.mp4`（任务书 3 场景原样 · 16.53 秒）、`out/minimal-mint.mp4`（薄荷主题换肤验证 · 16.53 秒）；v2 四主题同脚本验收成片 `out/themes/showcase-{pixel_grid_orange,dark_keynote,whiteboard,ascii_crt}.mp4`（同一份 `examples/showcase.json`，四者均为 **37.33 秒** · 约 2.2~3.3 MB），v2.1 同脚本竖屏成片 `out/portrait/showcase-{pixel_grid_orange,dark_keynote,whiteboard,ascii_crt}.mp4`（`examples/portrait.json`，1080×1920）。以上均为 `h264 / yuv420p / 30fps + aac 48kHz 双声道`。
 
 ---
@@ -295,7 +301,7 @@ npm run web          # = node scripts/web.mjs → http://127.0.0.1:4173 （只�
 | 顶栏 | 品牌（像素猫标识 + `PIXEL NOTES STUDIO` + 版本）、画幅切换（`16:9 横屏` / `9:16 竖屏`，均可用；按 `/api/meta` 的 `aspects[].enabled` 启用，未开放的画幅自动置灰）、本地服务状态灯与地址 |
 | 左栏 · 脚本 | 三个页签：**JSON**（带行号编辑器 + 格式化 + 校验 + 实时校验结果：通过/错误/告警逐条带 JSON 路径）、**示例**（默认 `quickstart.json` 内容驱动入门示例 / `portrait.json` 竖屏示例 / `example.json` 完整示例 / `minimal.json` 最小示例 / `showcase.json` 风格验收 / 压测脚本）、**AI 提示词**（输入主题 + 当前画幅 → 生成 `spec --prompt` 整段提示词 → 一键复制） |
 | 中栏 · 预览舞台 | 顶部**内容驱动场景页签**（严格按当前脚本 `scenes` 顺序与数量生成，主标题取实际内容、版式中文名只作次要小标签；多时横向滚动；脚本不可解析时整条替换为停用提示）+ 右上「共 N 个场景（来自当前脚本）」与规格 pill（`1920×1080 · 30fps · 16:9` 或 `1080×1920 · 30fps · 9:16`）；中间舞台实时显示**当前画幅 + 当前主题 + 当前场景的 Remotion 静帧**（竖屏为 9:16 竖框，不调 TTS、秒级返回；同一构图首次需打包约 10 秒）；下方场景信息条：版式小标签、内容主标题、`第 x / N 页 · 场景 id`、旁白全文、字幕切句 chips |
-| 右栏 · 主题包与导出 | 四张可切换主题卡片（三色色板 + 中英文名 + 一句话风格 + 适用场景，当前主题高亮），下方折叠「二期预留主题接口（5）」只读列表；导出表单（配音 5 个音色、语速 5 档、输出文件名）按当前画幅导出 MP4 → 进度条 + 六阶段状态 + 实时渲染日志 + 成片 `<video>` 预览与下载按钮；底部可展开「已有成片」列表 |
+| 右栏 · 主题包与导出 | 四张可切换主题卡片（三色色板 + 中英文名 + 一句话风格 + 适用场景，当前主题高亮），下方折叠「二期预留主题接口（5）」只读列表；导出表单（配音 5 个音色，下拉旁带**试听按钮**与「试听为预生成样音（固定语速 +0%，不实时调用 TTS）」小字、语速 5 档、输出文件名）按当前画幅导出 MP4 → 进度条 + 六阶段状态 + 实时渲染日志 + 成片 `<video>` 预览与下载按钮；底部可展开「已有成片」列表 |
 
 **界面本身会跟随所选主题包整体换肤**：`body[data-pack]` 切换设计变量——像素包是米色方格纸 + 硬投影 + 橙强调；暗色科技发布包是近黑底 + 发丝网格 + lime 强调 + 圆角玻璃卡片；白板包是暖白 + 马克笔橙；ASCII/CRT 包是琥珀单色 + 等宽字 + 扫描线叠层。
 
@@ -316,7 +322,7 @@ npm run web          # = node scripts/web.mjs → http://127.0.0.1:4173 （只�
 
 | 接口 | 说明 |
 | --- | --- |
-| `GET /api/meta` | 主题包注册表、已实现主题色板、画幅开关（含 `label` / `aspect` / `defaultAspect`，均取 `enabled`）、示例列表（带场景数与说明）、音色/语速、**版式注册表 `sceneTypes`**（来自 `config/scene-types.json`）、限制、服务信息（全部实时读自 `config/`） |
+| `GET /api/meta` | 主题包注册表、已实现主题色板、画幅开关（含 `label` / `aspect` / `defaultAspect`，均取 `enabled`）、示例列表（带场景数与说明）、音色/语速、**版式注册表 `sceneTypes`**（来自 `config/scene-types.json`）、限制、服务信息（全部实时读自 `config/`）。每个音色对象在 `{id,label}` 之外另带 `preview`（试听样音地址）、`previewText`（统一试听句）、`previewRate`（固定 `+0%`）、`previewNote`（试听说明）；前端不硬编码「音色 → 文件」映射 |
 | `GET /api/example?file=quickstart.json` | 读取 `examples/` 下示例原文 |
 | `POST /api/validate` | 入参 `{script, aspect?}`（`aspect` 为运行时覆盖，不改写用户脚本），调用 `script-cli.mjs validate - --json`，返回 `ok/errors/warnings/scenes/stats/meta`；`scenes[]` 已附带页签装饰字段 `index/total/navTitle/navTitleSource/typeMeta` |
 | `POST /api/spec` | 调用 `script-cli.mjs spec --prompt`，可带 `topic`、`theme` 与 `aspect` 前缀（提示词中写明指定画幅规则） |
@@ -325,16 +331,20 @@ npm run web          # = node scripts/web.mjs → http://127.0.0.1:4173 （只�
 | `GET /api/jobs/:id` | 任务状态（`queued/running/done/error`）、阶段、进度、日志尾部、成片地址、`aspect` |
 | `GET /api/outputs` | 列出 `out/` 下已有成片（含 `out/themes/`、`out/portrait/`） |
 | `GET /media/out/<file>`、`/fonts/*`、`/web/*` | 成片（`?download=1` 触发下载）、本地字体、前端静态文件（路径穿越已做白名单校验） |
+| `GET /voice-previews/<voiceId>.mp3` | 音色试听样音（`public/voice-previews/` 下 5 个固定短句 MP3）；仅允许单层 `voiceId.mp3` 文件名，`Content-Type: audio/mpeg`、`Accept-Ranges: bytes`，支持 `Range`（206）分段请求，路径穿越返回 403/404 |
 
 **静帧预览原理**（`scripts/lib/preview-core.mjs`）：不调 TTS，用与渲染端同规则的切句函数把旁白切成句，再按字数估算每句时长（最后一句延到场景尾部），取 78% 处帧渲染 `PixelScene` 合成；因此预览含真实排版、真实字幕条皮肤与大部分入场动画，但不含音轨、时长为估算值——成片仍由真实音频采样驱动（见 6.1）。竖屏预览按 `9:16` 的宽高、切句 `softChars` 与版式参数渲染。
 
 **深链参数**：`http://127.0.0.1:4173/?theme=dark_keynote&example=showcase.json&scene=s2&name=api-intro&aspect=9:16` 可直达指定主题/示例/场景/输出名/画幅（README 工作台截图即由无头 Chrome 按深链截取）。
+
+**音色试听（预生成样音，不实时调 TTS）**：右栏配音下拉旁的 `#btnVoicePreview` 可试听当前音色。5 个音色各有一条同文案、固定语速 `+0%` 的 MP3，由本机 edge-tts 预生成在 `public/voice-previews/<voiceId>.mp3`（约 8 秒、47~52 KB），随 git 仓库与发行 zip 分发；样音地址/句子/语速/说明全部由 `/api/meta` 的 `voices[].preview*` 字段下发，前端不写死音色与文件的对应关系。按钮状态依次为 **▶ 试听 → 加载中… → ⏹ 停止 → ↻ 重播**（加载失败显示「↻ 重试」并在 `aria-live` 状态区给出可读错误）；播放中再点一次即停止，切换音色会立即停止旧样音并把音源切到新音色，但**不会自动播放**（页面加载也不播放）。按钮支持键盘聚焦与空格/回车触发，`aria-label` 随音色与状态更新，并带 `aria-pressed`、`aria-busy` 与 `aria-live="polite"` 状态区。
 
 ### 5.4 边界与说明
 
 - 画幅：16:9 与 9:16 均已开放；`9:16` 渲染前由 `render.mjs` 检查 `enabled`，后续若把某个预留画幅设为关闭，校验/预览/导出/渲染都会给出同一句明确错误（`画幅 "…" 尚未开放（config/aspects.json 中 enabled=false）`）。
 - 导出走本机已安装的 Node/Python/edge-tts/Chrome，不提供云端渲染；导出期间页面轮询任务状态并防止误关页面。
 - 网页端只展示 4 套已实现主题包；二期 5 套只在注册表与界面中占位，不可选、不可导出。
+- 音色试听仅播放 `public/voice-previews/` 内的统一短句预生成样音（固定 `+0%`，不随当前脚本旁白变化、不实时调用 TTS）；若样音文件缺失或本地服务异常，按钮会进入失败态并可重试，不影响导出流程。
 - 前端未引入打包器与框架；`scripts/web.mjs` 与 `web/` 由 `release-check` 纳入交付文件检查。
 
 ## 6. 实现说明
@@ -509,7 +519,7 @@ pixel-explain/
 
 ### 10.1 自动化测试（`npm test`）
 
-`npm test` = `node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs`，使用 Node 内置测试运行器（无需额外依赖），不联网、不渲染视频，约 4.5 秒跑完，共 **30 项**（CLI 19 项 + 内容驱动页签 11 项）：
+`npm test` = `node --test scripts/test-cli.mjs scripts/test-scene-nav.mjs scripts/test-voice-preview.mjs`，使用 Node 内置测试运行器（无需额外依赖），不联网、不渲染视频，约 5 秒跑完，共 **38 项**（CLI 19 项 + 内容驱动页签 11 项 + 音色试听 8 项）：
 
 - 版本输出与 `package.json` 一致；`--help` 列出全部命令与 AI 导入流程；
 - `examples/example.json`（7 场 15 句）、`examples/minimal.json`（3 场 3 句）、v2 `examples/showcase.json`（4 场覆盖四种场景类型）、v2.1 `examples/portrait.json`（`aspect=9:16`，4 场）与 `examples/quickstart.json` 严格校验通过；
@@ -523,6 +533,7 @@ pixel-explain/
 - `--lenient` 只把渲染端可兜底的项（超长文本、缺失素材、多余卡片/选项/标签、非法 tint）降级为提示，硬错误仍失败；
 - JSON 语法错误、stdin 输入、缺失文件与用法错误的退出码约定（0 通过 / 1 校验失败 / 2 用法错误）。
 - **内容驱动页签专项**（`scripts/test-scene-nav.mjs`，11 项）：版式注册表结构；未知版式兜底（`known:false`、label=type、图标 `◇`）；四种版式的页签标题推导；`nav_title` 优先与超长截断；`quickstart.json` 5 场景生成 5 个页签（不凑四页、顺序一致、允许重复版式、无 summary）；单场景；未注册版式；CLI 校验 `nav_title` 合法与超长报错。
+- **音色试听专项**（`scripts/test-voice-preview.mjs`，8 项）：HTML 中试听按钮、`aria-pressed`/`aria-describedby`/`aria-live` 状态区与「预生成样音、不实时调用 TTS」说明；JS 状态机文案、键盘点击绑定、切换音色停止且不自动播放、启动流程不自动播放；`public/voice-previews/` 恰好 5 个非空 MP3（校验 ID3/帧同步头）；起临时端口实测 `/api/meta` 的 `preview/previewText/previewRate/previewNote` 与磁盘文件一一对应，样音 GET 返回 200 `audio/mpeg` 且 `Content-Length` 一致、`Range` 返回 206，路径穿越与非 mp3 文件名被拒；`web.mjs` 含 `/voice-previews/` 路由与 Range 支持；release-check/pack 清单同步且已移除的 piper wav 有缺席检查。
 
 ### 10.2 主题风格线自检（`npm run test:themes`）
 
@@ -535,7 +546,7 @@ pixel-explain/
 | 分组 | 检查内容 |
 | --- | --- |
 | 元数据 | 版本号 x.y.z、`license=MIT`、`engines.node`、`bin.pixel-script`、12 个 npm scripts（含 `web` / `test:themes`）、CLI `--version` 与 `spec --json` 版本一致、`LICENSE` 与 `CHANGELOG.md` 含当前版本（`[2.1.0]`） |
-| 交付文件 | 关键交付文件（文档、配置含 `config/scene-types.json`、素材清单、字体与 OFL、示例含 `quickstart.json` 与 `portrait.json` 与 Schema、脚本含 `scene-registry.mjs` 与 `test-scene-nav.mjs`、网页工作台 `web/*`、18+ 张预览与界面截图、`docs/style-tests/` 横竖屏报告与 ffprobe、11 个成片 `out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）齐全且非空；截图 >50KB |
+| 交付文件 | 关键交付文件（文档、配置含 `config/scene-types.json`、素材清单、字体与 OFL、示例含 `quickstart.json` 与 `portrait.json` 与 Schema、脚本含 `scene-registry.mjs`、`test-scene-nav.mjs` 与 `test-voice-preview.mjs`、网页工作台 `web/*`、`public/voice-previews/` 5 条音色试听 MP3、20 张预览与界面截图（含 2 张音色试听截图）、`docs/style-tests/` 横竖屏报告与 ffprobe、11 个成片 `out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）齐全且非空；截图 >50KB；已移除的 `docs/voice-research/samples/03_piper-zh_CN-huayan-medium.wav` 不得再存在 |
 | 配置一致 | 16:9 启用（1920×1080@30fps）、9:16 启用（1080×1920@30fps）、16:9/9:16 均含 `summary` 布局段、`limits.summary` 与 `limits.nav_title=16` 已定义、`scene-types.json` 注册 4 种版式且每项含中文名/图标/说明/页签规则、`theme-packs.json` 4 ready + 5 planned 与 `themes.json` 五个主题一一对应（每个主题 `pack` 指向 ready 包、基础色键齐全、色块/吉祥物/头像存在）、manifest 所有 PNG/眨眼帧存在、lockfile 与 `package.json` 同步 |
 | 示例脚本 | `example.json` / `minimal.json` / `quickstart.json` / `showcase.json` / `theme-stress.json` / `portrait.json` 经规范 CLI 严格校验通过；二期预留主题 `swiss-motion` 被校验器明确拦下；`schema.json` 可解析 |
 | 文档健康 | `README.md` / `使用指南.md` / `CHANGELOG.md` / `THIRD_PARTY_NOTICES.md` 内所有相对链接与图片可解析；README 标注版本并提供指南/日志/工作台/主题包/横竖屏测试报告/内容驱动页签（`scene-types.json`、`nav_title`）入口；指南包含 `spec --prompt`、`validate`、`npm run web`、`summary`、`9:16`、`nav_title` 与内容驱动说明 |
@@ -548,8 +559,8 @@ npm run verify
 # = npm run typecheck && npm test && npm run release:check && npm run pack:release
 ```
 
-全部通过（`tsc --noEmit` 0 错误 + 30 项测试通过 + 发行自检 140 项全部通过 + 重新生成发行压缩包）即达到可发行状态。`scripts/release-check.mjs` 需要先 `npm install`（用于定位 Remotion 自带的 ffprobe）；在未安装依赖的环境里会明确标注「成片规格探测已跳过」而不是伪装通过。
+全部通过（`tsc --noEmit` 0 错误 + 38 项测试通过 + 发行自检 143 项全部通过 + 重新生成发行压缩包）即达到可发行状态。`scripts/release-check.mjs` 需要先 `npm install`（用于定位 Remotion 自带的 ffprobe）；在未安装依赖的环境里会明确标注「成片规格探测已跳过」而不是伪装通过。
 
 ### 10.5 发行压缩包
 
-运行 `python scripts/pack-release.py`（或 `npm run pack:release`）会生成 `release/pixel-explain-v2.1.0.zip`（实测 **218 个文件 · 约 76.3 MB**）：包含源码、配置、素材、字体与 OFL 许可、示例、文档、截图、成片（`out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）、开源 TTS 调研报告与试听样音（`docs/voice-research/`）与脚本；**不包含** `node_modules/`、`build/`、`release/`、`public/generated/`、`public/assets/` 等可由 `npm install` / 首次渲染再生的内容，也不包含网页工作台本地冒烟导出（`out/web-*`、`out/*--*.mp4`）。拿到压缩包的人解压后按 README 第 2 节三步即可重新出片；脚本规范 CLI 不依赖 `node_modules`，解压即可直接 `validate` / `spec`。
+运行 `python scripts/pack-release.py`（或 `npm run pack:release`）会生成 `release/pixel-explain-v2.1.0.zip`（实测 **225 个文件 · 约 76.76 MB**）：包含源码、配置、素材、字体与 OFL 许可、示例、文档、截图、成片（`out/*.mp4`、`out/themes/showcase-*.mp4` 与 `out/portrait/showcase-*.mp4`）、开源 TTS 调研报告与试听样音（`docs/voice-research/`）、网页音色试听 MP3（`public/voice-previews/`）与脚本；**不包含** `node_modules/`、`build/`、`release/`、`public/generated/`、`public/assets/` 等可由 `npm install` / 首次渲染再生的内容，也不包含网页工作台本地冒烟导出（`out/web-*`、`out/*--*.mp4`）。拿到压缩包的人解压后按 README 第 2 节三步即可重新出片；脚本规范 CLI 不依赖 `node_modules`，解压即可直接 `validate` / `spec`。

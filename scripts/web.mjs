@@ -28,12 +28,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const WEB_DIR = path.join(ROOT, 'web');
+const VOICE_PREVIEW_DIR = path.join(ROOT, 'public', 'voice-previews');
 const OUT_DIR = path.join(ROOT, 'out');
 const BUILD_WEB = path.join(ROOT, 'build', 'web');
 const PREVIEW_DIR = path.join(BUILD_WEB, 'previews');
 const SCRIPT_DIR = path.join(BUILD_WEB, 'scripts');
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || '127.0.0.1';
+
+/* 音色试听：预生成样音（不实时调用 TTS）。句子/语速/说明随 /api/meta 下发，
+   前端不硬编码「音色 → 样音文件」映射；样音位于 public/voice-previews/<voiceId>.mp3。 */
+const VOICE_PREVIEW_TEXT = '大家好，欢迎来到今天的知识小课堂。今天我们用一分钟，讲清楚 API 到底是什么。';
+const VOICE_PREVIEW_RATE = '+0%';
+const VOICE_PREVIEW_NOTE = '试听为预生成样音（固定语速 +0%，不实时调用 TTS）';
+const voicePreviewUrl = (id) => `/voice-previews/${encodeURIComponent(id)}.mp3`;
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf-8'));
 const readJsonSafe = (p, fallback) => {
@@ -432,6 +440,7 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.mp4': 'video/mp4',
+  '.mp3': 'audio/mpeg',
   '.ico': 'image/x-icon',
   '.ttf': 'font/ttf',
   '.woff2': 'font/woff2',
@@ -498,6 +507,73 @@ const serveFile = (res, filePath, {head = false, download = null} = {}) => {
     return;
   }
   fs.createReadStream(filePath).pipe(res);
+};
+
+/**
+ * 音色试听 MP3：audio/mpeg + Accept-Ranges: bytes，支持 Range 请求（206 Partial Content），
+ * 让浏览器可以分段加载/拖动播放。仅允许 public/voice-previews/ 下的单层 .mp3 文件。
+ */
+const serveVoicePreview = (req, res, filePath) => {
+  if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    sendJson(res, 404, {error: '试听样音不存在'});
+    return;
+  }
+  const stat = fs.statSync(filePath);
+  const total = stat.size;
+  const baseHeaders = {
+    'Content-Type': 'audio/mpeg',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=3600',
+  };
+  if (req.method === 'HEAD') {
+    res.writeHead(200, {...baseHeaders, 'Content-Length': total});
+    res.end();
+    return;
+  }
+  const rangeHeader = String(req.headers.range || '').trim();
+  let start = 0;
+  let end = total - 1;
+  let status = 200;
+  let contentRange = null;
+  if (rangeHeader) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+    if (m) {
+      if (m[1] === '' && m[2] !== '') {
+        // 后缀范围：bytes=-N
+        const suffix = Number(m[2]);
+        if (Number.isFinite(suffix) && suffix > 0) {
+          start = Math.max(0, total - suffix);
+          end = total - 1;
+        }
+      } else if (m[1] !== '') {
+        start = Number(m[1]);
+        end = m[2] !== '' ? Number(m[2]) : total - 1;
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+        res.writeHead(416, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Range': `bytes */${total}`,
+        });
+        res.end(JSON.stringify({error: 'Range 不可满足'}));
+        return;
+      }
+      end = Math.min(end, total - 1);
+      status = 206;
+      contentRange = `bytes ${start}-${end}/${total}`;
+    }
+  }
+  const headers = {
+    ...baseHeaders,
+    'Content-Length': end - start + 1,
+  };
+  if (contentRange) headers['Content-Range'] = contentRange;
+  res.writeHead(status, headers);
+  const stream = fs.createReadStream(filePath, {start, end});
+  stream.on('error', () => {
+    if (!res.headersSent) res.writeHead(500, {'Content-Type': 'application/json; charset=utf-8'});
+    res.end();
+  });
+  stream.pipe(res);
 };
 
 /* ------------------------------------------------------------------ API */
@@ -582,7 +658,14 @@ const getMeta = () => {
       {id: 'zh-CN-YunjianNeural', label: '云健 · 男声 · 解说'},
       {id: 'zh-CN-XiaoyiNeural', label: '晓伊 · 女声 · 活泼'},
       {id: 'zh-CN-YunyangNeural', label: '云扬 · 男声 · 新闻'},
-    ],
+    ].map((v) => ({
+      ...v,
+      // 预生成试听样音地址（文件随仓库与发行包分发；不存在时前端会显示加载失败并重试）
+      preview: voicePreviewUrl(v.id),
+      previewText: VOICE_PREVIEW_TEXT,
+      previewRate: VOICE_PREVIEW_RATE,
+      previewNote: VOICE_PREVIEW_NOTE,
+    })),
     rates: ['-10%', '-5%', '+0%', '+5%', '+10%'],
     defaults: {theme: 'pixel_grid_orange', voice: 'zh-CN-YunxiNeural', rate: '+0%', aspect: firstEnabled},
     // 版式元数据（中文名 / 说明 / 图标 / 页签标题规则）统一来自 config/scene-types.json 注册表
@@ -771,6 +854,16 @@ const handleStatic = (req, res, urlObj) => {
     const target = safeJoin(path.join(ROOT, 'public', 'fonts'), pathname.slice('/fonts/'.length));
     if (!target) return sendJson(res, 403, {error: '禁止访问'});
     return serveFile(res, target, {head});
+  }
+  if (pathname.startsWith('/voice-previews/')) {
+    const rel = pathname.slice('/voice-previews/'.length);
+    // 只允许 voiceId.mp3 单层文件名（voiceId 形如 zh-CN-YunxiNeural），拒绝路径穿越与其它扩展名
+    if (!/^[A-Za-z0-9._-]+\.mp3$/.test(rel) || rel.includes('..')) {
+      return sendJson(res, 403, {error: '禁止访问'});
+    }
+    const target = safeJoin(VOICE_PREVIEW_DIR, rel);
+    if (!target) return sendJson(res, 403, {error: '禁止访问'});
+    return serveVoicePreview(req, res, target);
   }
   if (pathname.startsWith('/media/out/')) {
     const rel = pathname.slice('/media/out/'.length);

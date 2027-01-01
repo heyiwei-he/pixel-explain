@@ -124,12 +124,18 @@ const requiredFiles = [
   'scripts/gen_assets.py',
   'scripts/test-cli.mjs',
   'scripts/test-scene-nav.mjs',
+  'scripts/test-voice-preview.mjs',
   'scripts/release-check.mjs',
   'scripts/pack-release.py',
   'web/index.html',
   'web/styles.css',
   'web/app.js',
   'web/favicon.svg',
+  'public/voice-previews/zh-CN-YunxiNeural.mp3',
+  'public/voice-previews/zh-CN-XiaoxiaoNeural.mp3',
+  'public/voice-previews/zh-CN-YunjianNeural.mp3',
+  'public/voice-previews/zh-CN-XiaoyiNeural.mp3',
+  'public/voice-previews/zh-CN-YunyangNeural.mp3',
   'public/fonts/PressStart2P-Regular.ttf',
   'public/fonts/FusionPixel-12px-Proportional-zh_hans.ttf',
   'public/fonts/PressStart2P-OFL.txt',
@@ -158,6 +164,8 @@ const requiredFiles = [
   'docs/screenshots/web-studio-ascii-crt.png',
   'docs/screenshots/web-studio-portrait-pixel.png',
   'docs/screenshots/web-studio-portrait-dark-keynote.png',
+  'docs/screenshots/web-studio-voice-preview-pixel.png',
+  'docs/screenshots/web-studio-voice-preview-dark-keynote.png',
   'docs/style-tests/REPORT.md',
   'docs/style-tests/ffprobe.txt',
   'docs/style-tests/PORTRAIT-REPORT.md',
@@ -180,6 +188,16 @@ const requiredFiles = [
 ];
 const missingFiles = requiredFiles.filter((f) => !isFileNonEmpty(path.join(ROOT, f)));
 expect(missingFiles.length === 0, G.FILES, `${requiredFiles.length} 个关键交付文件齐全且非空`, '', `缺失或为空：${missingFiles.join('、')}`);
+
+// 已从 docs/voice-research/samples/ 移除的旧调研样音不得再出现在仓库/发行包
+const removedPiperWav = path.join(ROOT, 'docs/voice-research/samples/03_piper-zh_CN-huayan-medium.wav');
+expect(
+  !exists(removedPiperWav),
+  G.FILES,
+  '已移除的 piper 样音 03_piper-zh_CN-huayan-medium.wav 不存在',
+  '',
+  '该文件已被用户删除，不应保留在 docs/voice-research/samples/ 或发行包中',
+);
 
 const screenshotFiles = fs.existsSync(path.join(ROOT, 'docs/screenshots'))
   ? fs.readdirSync(path.join(ROOT, 'docs/screenshots')).filter((f) => f.endsWith('.png'))

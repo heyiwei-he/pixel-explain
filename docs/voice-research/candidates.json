@@ -44,7 +44,8 @@
       "stars": 11365,
       "last_push": "2025-08-26",
       "chinese": "有 zh_CN-huayan-medium 等中文 VITS 音色；22.05kHz 单声道；音质为早期 VITS 水平，自然度/韵律一般",
-      "sample": "03_piper-zh_CN-huayan-medium.wav",
+      "sample": null,
+      "sample_reason": "未随仓库/发行包分发：调研阶段曾在本机合成成功（7.87s），原样音文件 03_piper-zh_CN-huayan-medium.wav 已按要求从 samples/ 删除",
       "deployment": "ONNX Runtime，CPU 轻量；音色约 63MB；但 piper-tts 1.9.x 中文路径额外依赖 g2pW（g2pw 资源约 159MB + 查表文件）、transformers 分词器（bert-base-chinese）、以及未打进 wheel 的 sentence_stream 模块（本次用最小实现补位）。离线部署需把这些资源一并打包，否则首跑联网下载",
       "integration_effort": "中（约 1~2 人日）：同样是逐句输出 WAV；但中文依赖链与离线资源打包更繁琐，版本/资源校验要做；长度参数 length_scale 与 edge 语速需映射",
       "risks": "音色授权不明确；中文安装坑较多（本次实测缺 3 类资源）；音质可能明显弱于 edge"
@@ -252,7 +253,9 @@
   "sample_files": [
     { "file": "00_baseline_edge-tts_yunxi.mp3", "engine": "edge-tts", "voice": "zh-CN-YunxiNeural（云希，男）", "model_version": "微软在线服务（非本地权重）", "params": "rate=+0%; mp3; 24000Hz mono; 48kbps", "duration_s": 7.87, "success": true, "note": "ffmpeg 按码率估算时长，精确 PCM 时长以解码后为准" },
     { "file": "02_kokoro-zf_xiaobei.wav", "engine": "Kokoro-82M", "voice": "zf_xiaobei（女）", "model_version": "kokoro-v1_0.pth（Kokoro v1.0）+ kokoro 0.9.4/misaki[zh] 0.9.4", "params": "speed=1.0; WAV PCM16; 24000Hz mono; CPU; 峰值0.485/RMS0.066", "duration_s": 9.13, "success": true, "note": "CPU 合成成功；官方 VOICES.md 自评中文为 C/D 档，需试听判断是否可用于知识讲解" },
-    { "file": "02b_kokoro-zm_yunxi.wav", "engine": "Kokoro-82M", "voice": "zm_yunxi（男）", "model_version": "kokoro-v1_0.pth（Kokoro v1.0）", "params": "speed=1.0; WAV PCM16; 24000Hz mono; CPU; 峰值0.686/RMS0.050", "duration_s": 7.20, "success": true, "note": "与 edge 云希同为男声，可直接 A/B；中文评级同样为 C/D" },
-    { "file": "03_piper-zh_CN-huayan-medium.wav", "engine": "Piper", "voice": "zh_CN-huayan-medium（华妍，女）", "model_version": "piper-tts 1.9.3；zh_CN-huayan-medium.onnx（medium）", "params": "默认 length_scale=1.0；WAV PCM16; 22050Hz mono; CPU；中文经 g2pW+bert-base-chinese；峰值1.0/RMS0.149（有轻微削波）", "duration_s": 7.87, "success": true, "note": "时长按 WAV 帧数精确；依赖 g2pW 资源、transformers 分词器与 sentence_stream 最小补位；音色授权未核实" }
+    { "file": "02b_kokoro-zm_yunxi.wav", "engine": "Kokoro-82M", "voice": "zm_yunxi（男）", "model_version": "kokoro-v1_0.pth（Kokoro v1.0）", "params": "speed=1.0; WAV PCM16; 24000Hz mono; CPU; 峰值0.686/RMS0.050", "duration_s": 7.20, "success": true, "note": "与 edge 云希同为男声，可直接 A/B；中文评级同样为 C/D" }
+  ],
+  "removed_samples": [
+    { "file": "03_piper-zh_CN-huayan-medium.wav", "engine": "Piper", "voice": "zh_CN-huayan-medium（华妍，女）", "status": "removed", "reason": "已按要求从 samples/ 删除，未随仓库与发行包分发；调研阶段曾在本机合成成功（7.87s，22050Hz 单声道 WAV）" }
   ]
 }

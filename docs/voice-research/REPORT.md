@@ -12,11 +12,11 @@
 
 ## ① 结论速览
 
-1. **本轮真实跑通 3 个引擎、4 条样音**（含 1 条 edge-tts 基线）：
+1. **本轮真实跑通 3 个引擎；当前随包试听样音 3 条**（含 1 条 edge-tts 基线；原 Piper 华妍样音 `03_piper-zh_CN-huayan-medium.wav` 已按要求从 `samples/` 移除、不随仓库与发行包分发）：
    - `00_baseline_edge-tts_yunxi.mp3`：edge-tts 云希男声，7.87s，24kHz 单声道 MP3。
    - `02_kokoro-zf_xiaobei.wav`：Kokoro-82M 女声 zf_xiaobei，9.13s，24kHz 单声道 WAV。
    - `02b_kokoro-zm_yunxi.wav`：Kokoro-82M 男声 zm_yunxi，7.20s，24kHz 单声道 WAV。
-   - `03_piper-zh_CN-huayan-medium.wav`：Piper 华妍女声，7.87s，22.05kHz 单声道 WAV。
+   - （已移除，未随包分发）`03_piper-zh_CN-huayan-medium.wav`：Piper 华妍女声，调研阶段本机合成成功（7.87s，22.05kHz 单声道 WAV），文件已按要求删除，仅保留调研与复现记录。
    - 均为同一句中文试听文本，由本机真实合成（非复制、非伪造）；电平校验非静音。
 2. **合规与轻量首选（若试听能接受中文音质）：Kokoro-82M。** 代码与权重均为 Apache-2.0，可商用/再分发；82M 参数、CPU 可跑、模型约 312MB，和现有「逐句出音频 + 真实 PCM 时长驱动字幕」的链路最贴合，接入工作量约 **0.5–1.5 人日**（单引擎、进程内常驻）。**但官方 `VOICES.md` 对中文音色自评仅 C/D 档（训练数据量在官方文档中以占位符 H/MM 表示），中文自然度很可能不及 edge 云希，必须以试听为准。**
 3. **要明显更好的中文音质，建议下一轮实测 GPU 级方案：CosyVoice 2 或 Qwen3-TTS。** 两者代码/权重均为 Apache-2.0（CosyVoice2-0.5B、Qwen3-TTS 模型卡已核对），中文与中英混读强、支持情感/克隆；代价是模型数 GB、建议 5070Ti 常驻服务、接入约 **2–5 人日**。本轮因下载与安装时间预算未跑通，报告只做调研结论。
@@ -24,7 +24,7 @@
 5. **谨慎/不建议直接作为可发布配音库的候选：** F5-TTS、ChatTTS、Spark-TTS（权重为非商用 NC）、Fish Speech 旧版本/托管限制、IndexTTS（bilibili 自定义协议，个人可用但有 MAU/营收门槛）、GPT-SoVITS（代码 MIT，但预训练权重来源与声音克隆授权需单独确认）。
 6. **edge-tts 基线建议保留为在线兜底。** 它不是开源模型；`rany2/edge-tts` 库本身为 LGPL-3.0（`src/edge_tts/srt.py` 为 MIT），真正的语音来自微软在线服务，**微软未向开源库授予商用/再分发权利**，且依赖联网。
 
-> 一句话：**先试听 `00` vs `02b`（同为男声）与 `02a/03`（女声）。若 Kokoro 中文能过耳，它是性价比最高的本地开源接入项；若不能，再投入 CosyVoice2/Qwen3-TTS 或 sherpa-onnx+MeloTTS 的第二轮实测。**
+> 一句话：**先试听 `00` vs `02b`（同为男声）与 `02`（女声）。若 Kokoro 中文能过耳，它是性价比最高的本地开源接入项；若不能，再投入 CosyVoice2/Qwen3-TTS 或 sherpa-onnx+MeloTTS 的第二轮实测。Piper 样音未随包分发，其试听结论暂缺，仅作调研记录保留。**
 
 ---
 
@@ -69,7 +69,7 @@
 | 工具 | 仓库 | Star（量级） | 最近推送 | 代码 License | 模型权重 License | 中文/音质 | 本机部署 | 接入工作量 | 本轮样音 |
 |---|---|---:|---|---|---|---|---|---|---|
 | **Kokoro-82M** | [hexgrad/Kokoro](https://github.com/hexgrad/Kokoro)（权重 [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)） | 11.3k | 2025-08 | Apache-2.0（已抓） | Apache-2.0（HF 卡已核） | 中文可用但官方自评 C/D；中英混读 | 轻，CPU 可跑，模型 312MB | **小~中 0.5–1.5 人日** | ✅ 女声+男声 |
-| **Piper + huayan** | [rhasspy/piper](https://github.com/rhasspy/piper)；[音色](https://huggingface.co/rhasspy/piper-voices/tree/main/zh/zh_CN/huayan/medium) | 11.4k | 2025-08 | MIT（已抓 LICENSE.md） | **音色授权未声明/未核实** | 中文 VITS，音质一般；22.05k | 很轻，ONNX CPU；中文额外资源约 300MB | 中 1–2 人日（依赖坑多） | ✅ 女声 |
+| **Piper + huayan** | [rhasspy/piper](https://github.com/rhasspy/piper)；[音色](https://huggingface.co/rhasspy/piper-voices/tree/main/zh/zh_CN/huayan/medium) | 11.4k | 2025-08 | MIT（已抓 LICENSE.md） | **音色授权未声明/未核实** | 中文 VITS，音质一般；22.05k | 很轻，ONNX CPU；中文额外资源约 300MB | 中 1–2 人日（依赖坑多） | 🚫 已移除（未随包分发；调研阶段曾跑通） |
 | **MeloTTS** | [myshell-ai/MeloTTS](https://github.com/myshell-ai/MeloTTS)；[中文权重](https://huggingface.co/myshell-ai/MeloTTS-Chinese) | 7.8k | 2024-12（近一年停滞） | MIT（已抓） | MIT（HF 卡已核） | 中英混读，传统 VITS，中等 | 官方依赖偏老；建议走 sherpa-onnx ONNX | 中 1–2 人日（ONNX 路径更低） | ❌ 未跑通（建议下轮用 sherpa-onnx 补测） |
 | **CosyVoice 2** | [QwenAudio/CosyVoice](https://github.com/QwenAudio/CosyVoice)（原 FunAudioLLM）；[CosyVoice2-0.5B](https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B) | 25.1k | 2026-12 | Apache-2.0（已抓） | Apache-2.0（HF 卡已核） | 强：中英混读、克隆、情感/流式 | 重，建议 GPU，数 GB，常驻服务 | 中~大 2–5 人日 | ❌ 未生成（下载/安装超时） |
 | **Qwen3-TTS** | [QwenLM/Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)；[模型](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) | 15.6k | 2026-03 | HF 卡 Apache-2.0；仓库 LICENSE 未单独抓（待复核） | Apache-2.0（HF 卡已核） | 新模型，中文/克隆/音色设计，口碑好 | 0.6B，建议 GPU | 中~大 2–4 人日 | ❌ 未生成 |
@@ -105,7 +105,9 @@
 - 接入难度：**小~中。** 详见第 ⑧ 节；最省事的做法是在现有 `tts.py` 内加一个 `kokoro` provider，模型在一次 render 进程里只加载一次，逐句产出 WAV，后续时长/字幕逻辑完全不变。
 - 风险：中文韵律/发音（尤其 `API` 等英文、数字）需试听；`speed` 是浮点倍率，与 edge 的 `+0%` 字符串语义不同；缓存键必须带模型/音色/版本。
 
-### 4.2 Piper + zh_CN-huayan-medium（本轮实测，轻量备选）
+### 4.2 Piper + zh_CN-huayan-medium（本轮实测跑通，轻量备选；样音已按要求移除，未随包分发）
+
+> 状态说明：调研阶段本机合成成功并验证了时长（7.87s），但**样音文件 `03_piper-zh_CN-huayan-medium.wav` 已按要求从 `samples/` 删除，不随仓库与发行包分发**；下文仅保留代码许可、部署踩坑与复现记录。
 
 - 仓库/音色：引擎 <https://github.com/rhasspy/piper>；中文音色目录 <https://huggingface.co/rhasspy/piper-voices/tree/main/zh/zh_CN/huayan/medium>，文件 `zh_CN-huayan-medium.onnx`（约 63MB）+ `.onnx.json`。
 - License：引擎 `LICENSE.md` 为 **MIT**（已抓）。**但音色本身的授权没有在 `.onnx.json` 中声明（无 license 字段），也未找到该音色独立 MODEL_CARD**；piper-voices 仓库级模型卡的 `license: mit` 更像数据集/代码组织许可，不能直接等同于「华妍音色训练数据可商用」。商用前需向音色来源/数据集确认。
@@ -216,7 +218,8 @@
 | `00_baseline_edge-tts_yunxi.mp3` | edge-tts `zh-CN-YunxiNeural`（云希，男） | 微软在线服务（无本地权重）；edge-tts 库 2026-12 版 | rate=`+0%`；MP3；24000Hz 单声道；约 48kbps | **7.87s**（ffmpeg 按码率估算，精确 PCM 以解码为准） | ✅ 成功（46.1KB） | 现状管线同款；作为 A/B 基线 |
 | `02_kokoro-zf_xiaobei.wav` | Kokoro-82M `zf_xiaobei`（女） | `kokoro-v1_0.pth`（Kokoro v1.0）；kokoro 0.9.4 + misaki[zh] 0.9.4 | speed=1.0；WAV PCM16；24000Hz 单声道；CPU；peak 0.485 / RMS 0.066 | **9.13s**（WAV 帧数精确） | ✅ 成功（427.8KB） | 官方中文评级 C/D；重点听字音、停顿、`API` 发音 |
 | `02b_kokoro-zm_yunxi.wav` | Kokoro-82M `zm_yunxi`（男） | 同上 | speed=1.0；WAV PCM16；24000Hz 单声道；CPU；peak 0.686 / RMS 0.050 | **7.20s**（精确） | ✅ 成功（337.5KB） | 与云希同为男声，建议优先 A/B；时长更短，听语速/吞字 |
-| `03_piper-zh_CN-huayan-medium.wav` | Piper `zh_CN-huayan-medium`（华妍，女） | piper-tts 1.9.3；`zh_CN-huayan-medium.onnx`（medium） | 默认 length_scale；WAV PCM16；22050Hz 单声道；CPU；peak 1.000 / RMS 0.149 | **7.87s**（精确） | ✅ 成功（339KB） | 峰值接近满幅/轻微削波；中文授权未核实；依赖 g2pW 等 |
+
+> **已移除、未随包分发**：Piper 华妍样音 `03_piper-zh_CN-huayan-medium.wav`（调研阶段本机合成成功：7.87s，22.05kHz 单声道 WAV，峰值接近满幅/轻微削波，中文音色授权未核实）已按要求从 `samples/` 删除，仓库与发行包均不再包含；生成方式保留在第 4.2 节与 10.2 节复现记录中。当前 `samples/` 实际随包文件为 3 个（`00` / `02` / `02b`）。
 
 - 试听句完全一致：`大家好，欢迎来到今天的知识小课堂。今天我们用一分钟，讲清楚 API 到底是什么。`
 - 说明：时长差异主要来自语速/停顿与句末静音，**不代表字幕时间戳会出错**——现有管线本来就是按每个音频解码后的真实 PCM 采样数计算时长。
@@ -225,14 +228,14 @@
 ### 5.2 建议的试听顺序与关注点
 
 1. 先听 `00`（云希）建立基准，再听 `02b`（Kokoro 男声）——同为男声、同一句，最容易判断「能不能替代云希」。
-2. 再听 `02`（Kokoro 女声）与 `03`（Piper 女声），比较音色年龄感、亲切感、知识讲解的可信度。
+2. 再听 `02`（Kokoro 女声），比较音色年龄感、亲切感、知识讲解的可信度。（Piper 华妍样音未随包分发；如需试听可按 4.2 / 10.2 节在本机隔离环境重新合成。）
 3. 重点检查：
    - `API` 等英文/缩写是否读对、是否中英混读突兀；
    - 数字、单位、标点停顿（逗号/句号）是否自然；
    - 有无电音、吞字、异常重音、句末截断；
    - 语速 1.0 是否合适，是否需要接 `speed/length_scale` 调参；
    - 句间一致性（同一音色多句是否稳定）。
-4. 若 Kokoro/Piper 都不满意，建议下一轮直接补测 **CosyVoice 2 或 Qwen3-TTS**（GPU），并可选 **sherpa-onnx + MeloTTS** 作为轻量对照。
+4. 若 Kokoro 不满意，建议下一轮直接补测 **CosyVoice 2 或 Qwen3-TTS**（GPU），并可选 **sherpa-onnx + MeloTTS**（或按 4.2 节自行重合成 Piper 样音）作为轻量对照。
 
 ---
 
@@ -256,7 +259,7 @@
 ### 第二梯队（特定需求/低成本备选）
 
 3. **sherpa-onnx + MeloTTS（或其它中文 ONNX 音色）**：引擎 Apache-2.0、MeloTTS 权重 MIT、CPU 轻、无需 torch；适合不想维护 torch 环境、只要固定音色。需逐个确认所选 ONNX 模型授权，并补实测。
-4. **Piper huayan**：已经跑通、零依赖模型外的资源也已就位；但音质一般、中文音色商用授权未核实、依赖链繁琐，作为「能离线就先用」的保底，不作为长期主力首选。
+4. **Piper huayan**：已经跑通、依赖资源也已就位；但音质一般、中文音色商用授权未核实、依赖链繁琐，且**样音已按要求移除、不随包分发**；作为「能离线就先用」的保底，不作为长期主力首选。
 5. **GPT-SoVITS**：仅在明确需要「声音克隆/多角色/定制音色」时优先；必须解决参考音频授权、预训练权重条款与服务化。
 
 ### 谨慎/不推荐（本轮不建议作为可发布默认配音库）
@@ -332,10 +335,10 @@
 
 - 报告：`docs/voice-research/REPORT.md`
 - 机器清单：`docs/voice-research/candidates.json`
-- 样音：`docs/voice-research/samples/`（4 个文件）
+- 样音：`docs/voice-research/samples/`（**3 个随包文件**：`00_baseline_edge-tts_yunxi.mp3`、`02_kokoro-zf_xiaobei.wav`、`02b_kokoro-zm_yunxi.wav`；原 Piper 样音 `03_piper-zh_CN-huayan-medium.wav` 已按要求删除，未随仓库/发行包分发）
 - 隔离环境与缓存（gitignored）：`build/voice-research/`
-  - `venv-edge`、`venv-kokoro`、`venv-piper`：三个独立 Python 3.11 虚拟环境；
-  - `models/`：Kokoro-82M 权重（312MB）、Piper 音色与 g2pW 资源；
+  - `venv-edge`、`venv-kokoro`、`venv-piper`：三个独立 Python 3.11 虚拟环境（仅本机调研用，不入库、不随包分发）；
+  - `models/`：Kokoro-82M 权重（312MB）、Piper 音色与 g2pW 资源（仅本机调研用）；
   - `uv-cache`（约 2.1GB）、`pythons`（uv 托管的 3.11）、`meta/`、`licenses/`、`weights/`、`logs/`；
   - 生成/下载/抓取脚本与 `sentence.txt`。
 
@@ -363,13 +366,14 @@ $env:HF_HUB_OFFLINE="1"; $env:TRANSFORMERS_OFFLINE="1"
 & "$root\venv-kokoro\Scripts\python.exe" "$root\gen_kokoro.py" `
   "<项目>\docs\voice-research\samples\02_kokoro-zf_xiaobei.wav" zf_xiaobei 1.0
 
+# （以下为 Piper 复现记录；生成的 03_piper-zh_CN-huayan-medium.wav 已按要求移除，未随包分发）
 # Piper（中文资源较多，见 run_piper*.ps1）
 uv venv "$root\venv-piper" --python 3.11
 uv pip install --python "$root\venv-piper\Scripts\python.exe" piper-tts unicode-rbnf g2pw --no-deps transformers
 # 音色：models/piper/zh_CN-huayan-medium.onnx(.json)；g2pW 解压到 models/piper/g2pW
 & "$root\venv-piper\Scripts\python.exe" "$root\gen_piper.py" `
   "$root\models\piper\zh_CN-huayan-medium.onnx" `
-  "<项目>\docs\voice-research\samples\03_piper-zh_CN-huayan-medium.wav"
+  "<自定义输出路径>\03_piper-zh_CN-huayan-medium.wav"
 ```
 
 ### 10.3 失败/超时记录（如实说明，均未卡死在单一引擎）
@@ -377,7 +381,7 @@ uv pip install --python "$root\venv-piper\Scripts\python.exe" piper-tts unicode-
 1. **GitHub API 限流（403）**：未认证 60 次/小时耗尽，代理 IP 同样被限。改用 ungh.cc 取 star/推送时间、raw.githubusercontent.com 与 HF 镜像取 LICENSE/模型卡；个别仓库（如 `Tencent-Hunyuan/HunyuanVoice`）返回 404，标注未核实。
 2. **Kokoro 首次 `huggingface_hub` 下载大文件停滞（0 字节）**：HF 镜像 LFS 经 hub 下载不推进；改用 `curl -L -C -` 直连 resolve URL，312MB 权重与音色下载成功（约 10 分钟，速度约 0.3–1.5MB/s）。
 3. **Kokoro 本地目录加载报错两次**：① 0.9.4 校验 repo_id 不接受本地绝对路径；② `KModel.MODEL_NAMES[repo_id]` 只认 canonical id。最终保留 `hexgrad/Kokoro-82M` 作为 repo_id（用于版本/文件名映射），monkeypatch `hf_hub_download` 重定向到本地权重目录，合成成功。
-4. **Piper 中文依赖链缺失（依次解决）**：`unicode_rbnf` 缺失；g2pW 资源下载超时（手动 curl 下载 `g2pw.tar.gz` 并解压）；缺中文查表文件（`g2pw --no-deps`）；缺 `transformers` 分词器（经 hf-mirror 拉 `bert-base-chinese`）；`sentence_stream` 未打进 wheel（调研目录补最小切句实现）。最终合成成功。
+4. **Piper 中文依赖链缺失（依次解决）**：`unicode_rbnf` 缺失；g2pW 资源下载超时（手动 curl 下载 `g2pw.tar.gz` 并解压）；缺中文查表文件（`g2pw --no-deps`）；缺 `transformers` 分词器（经 hf-mirror 拉 `bert-base-chinese`）；`sentence_stream` 未打进 wheel（调研目录补最小切句实现）。最终合成成功；**该样音已按要求删除，不随包分发**。
 5. **未尝试/未跑通的大模型**：CosyVoice2、Qwen3-TTS、GPT-SoVITS、IndexTTS、F5、Fish、ChatTTS、Spark 等因权重体积、依赖与时间预算未在本轮生成样音，报告仅基于许可证/活跃度/文档做调研，未声称实测音质。
 
 ### 10.4 清理说明
@@ -397,7 +401,7 @@ uv pip install --python "$root\venv-piper\Scripts\python.exe" piper-tts unicode-
 - `samples/00_baseline_edge-tts_yunxi.mp3`
 - `samples/02_kokoro-zf_xiaobei.wav`
 - `samples/02b_kokoro-zm_yunxi.wav`
-- `samples/03_piper-zh_CN-huayan-medium.wav`
+- ~~`samples/03_piper-zh_CN-huayan-medium.wav`~~（曾生成，**已按要求删除，未随仓库与发行包分发**）
 
 新增（`build/voice-research/`，已被 gitignore，含脚本、日志、隔离 venv、模型与缓存）：
 

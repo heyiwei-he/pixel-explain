@@ -146,17 +146,30 @@
         <div class="panel-title"><span class="ic">▶</span>导出 MP4</div>
       </div>
       <div class="export-form">
-        <div class="row2">
-          <label>配音
+        <div class="voice-field">
+          <label for="voiceSel">配音</label>
+          <div class="voice-select-row">
             <select id="voiceSel" class="input"></select>
-          </label>
+            <button
+              type="button"
+              id="btnVoicePreview"
+              class="btn ghost sm voice-preview-btn"
+              aria-pressed="false"
+              aria-describedby="voicePreviewNote"
+              aria-label="试听当前音色的预生成样音"
+            >▶ 试听</button>
+          </div>
+          <p class="voice-preview-note" id="voicePreviewNote">试听为预生成样音（固定语速 +0%，不实时调用 TTS）</p>
+          <span class="voice-preview-status" id="voicePreviewStatus" role="status" aria-live="polite" aria-atomic="true"></span>
+        </div>
+        <div class="row2">
           <label>语速
             <select id="rateSel" class="input"></select>
           </label>
+          <label>输出文件名
+            <input id="nameInput" class="input" placeholder="my-video" maxlength="36" />
+          </label>
         </div>
-        <label>输出文件名
-          <input id="nameInput" class="input" placeholder="my-video" maxlength="36" />
-        </label>
         <div class="export-note" id="exportNote">1920×1080 · 30fps · H.264 + AAC · 16:9 横屏</div>
         <button id="btnExport" class="btn primary block big">导出 MP4</button>
       </div>

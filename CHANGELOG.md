@@ -26,6 +26,13 @@
   - 重截横屏工作台截图 `docs/screenshots/web-studio-*.png`，新增竖屏工作台截图 `docs/screenshots/web-studio-portrait-{pixel,dark-keynote}.png`。
 - **开源 TTS 语音合成调研（只调研，不改语音库/配音管线）**
   - 新增 `docs/voice-research/REPORT.md` 与 `docs/voice-research/samples/` 同一段中文短句的试听样音（含 edge-tts 云希基线对照）；许可证、中文效果、本地部署难度、接入现有 edge-tts 链路的成本与推荐排序见报告。等试听确认后再决定是否接入。
+- **网页音色试听（预生成样音，不实时调用 TTS）**
+  - 右栏导出表单配音下拉旁新增 `#btnVoicePreview` 试听按钮与小字说明「试听为预生成样音（固定语速 +0%，不实时调用 TTS）」；状态机为 **▶ 试听 → 加载中… → ⏹ 停止 → ↻ 重播**，加载/播放失败进入「↻ 重试」并在 `aria-live` 状态区给出可读提示。
+  - 切换音色立即停止上一条并把音源切到新音色，但不自动播放（页面加载也不播放）；按钮支持键盘操作，`aria-label` 随音色与状态更新，并带 `aria-pressed`、`aria-busy`、`aria-live="polite"` 状态区；四套皮肤（pixel / dark_keynote / whiteboard / ascii_crt）均用主题变量适配，窄屏不溢出。
+  - 5 个音色（`zh-CN-YunxiNeural` / `zh-CN-XiaoxiaoNeural` / `zh-CN-YunjianNeural` / `zh-CN-XiaoyiNeural` / `zh-CN-YunyangNeural`）各有一条同文案、固定 `+0%` 的 edge-tts MP3，位于 `public/voice-previews/<voiceId>.mp3`（约 7.9~8.6 秒、47~52 KB），目录不在 `.gitignore` 中，随仓库与发行包分发。
+  - `scripts/web.mjs` 新增 `/voice-previews/<file>` 静态路由（路径穿越防护、`audio/mpeg`、`Accept-Ranges`/Range 206）；`GET /api/meta` 的每个 voice 增加 `preview`、`previewText`、`previewRate`、`previewNote` 字段，前端不硬编码音色到样音的映射。
+  - 新增 `scripts/test-voice-preview.mjs`（8 项：HTML 控件/无障碍、JS 状态机与不自动播放、样音存在与 MP3 头、临时端口实测 meta/GET/Range/穿越、发行清单同步）并加入 `npm test`；`release-check.mjs` 与 `pack-release.py` 的必需文件同步加入 5 条样音、新测试与两张试听截图，并新增「已移除的 `docs/voice-research/samples/03_piper-zh_CN-huayan-medium.wav` 不得再出现」检查。
+  - 新增试听界面截图 `docs/screenshots/web-studio-voice-preview-pixel.png`、`web-studio-voice-preview-dark-keynote.png`；README 第 5 章、使用指南一点五同步说明。
 - **文档与发行校验**
   - `README.md`、`使用指南.md` 更新至 v2.1；`scripts/release-check.mjs` 增加版式注册表、内容驱动页签、双画幅、竖屏静帧/成片/报告与文档关键词检查（成片规格检查扩为 7 个 16:9 + 4 个 9:16）；`scripts/pack-release.py` 发行清单同步至 `release/pixel-explain-v2.1.0.zip`。
 
@@ -35,6 +42,7 @@
 - 竖屏压测文案到最小字号、ASCII 极端混排 ±1~2 字符估算误差（外层 `overflow:hidden` 兜底，实测无可见裁切）；短文案下竖向留白偏多（可读优先取舍）；`pixel_grid_mint` 竖屏只补 4 张静帧，未单独出 MP4。
 - 网页工作台仍只内置 4 种版式与 4 套主题包；新增版式需同时在 `config/scene-types.json` 与 `src/` 登记实现。
 - 开源 TTS 调研仅为建议与样音，现有配音仍为 edge-tts 在线服务，本轮未接入任何本地 TTS 引擎。
+- 网页音色试听播放的是统一短句的预生成样音（固定 `+0%`），不随当前脚本旁白变化、不实时合成；若 `public/voice-previews/` 文件缺失或本地静态服务异常，试听会进入失败/重试态，但不影响脚本校验与 MP4 导出。
 
 ## [2.0.0] - 2027-01-01
 
